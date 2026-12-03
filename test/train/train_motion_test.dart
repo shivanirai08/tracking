@@ -11,7 +11,7 @@ void main() {
     test('drops mock, foreign, stale, repeated and impossible fixes', () {
       final f = FixFilter();
       expect(f.check(dhaka, t0, mocked: true, now: t0), FixReject.mock);
-      expect(f.check(const LatLng(28.6, 77.2), t0, now: t0), FixReject.outsideBangladesh);
+      expect(f.check(const LatLng(28.6, 77.2), t0, now: t0), FixReject.outsideIndia);
       expect(f.check(dhaka, t0, now: t0.add(const Duration(minutes: 5))), FixReject.tooOld);
 
       expect(f.check(dhaka, t0, now: t0), isNull);

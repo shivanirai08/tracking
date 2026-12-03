@@ -1,5 +1,5 @@
 name: train_tracking
-description: "Demo: live Bangladesh Railway train tracking with a sprite-flipbook 3D train."
+description: "Demo: live Indian Railways train tracking with a sprite-flipbook 3D train."
 publish_to: 'none'
 
 version: 1.0.0+1

@@ -5,12 +5,12 @@ import 'package:train_tracking/src/rail/rail_graph.dart';
 
 enum MotionKind { unknown, waiting, confirming, moving, approaching, stopped, atStation, offLine }
 
-enum FixReject { mock, outsideBangladesh, tooOld, samePosition, jumpedTooFar }
+enum FixReject { mock, outsideIndia, tooOld, samePosition, jumpedTooFar }
 
 extension FixRejectText on FixReject {
   String get text => switch (this) {
     FixReject.mock => 'mock location detected',
-    FixReject.outsideBangladesh => 'position outside Bangladesh',
+    FixReject.outsideIndia => 'position outside India',
     FixReject.tooOld => 'position was too old',
     FixReject.samePosition => 'same position as the last one',
     FixReject.jumpedTooFar => 'position jumped too far',
@@ -28,7 +28,7 @@ class FixFilter {
   LatLng? _jumpAt;
   int _jumps = 0;
 
-  static bool inBangladesh(LatLng p) =>
+  static bool inIndia(LatLng p) =>
       p.lat >= 20.3 && p.lat <= 26.8 && p.lng >= 87.9 && p.lng <= 92.8;
 
   void reset() {
@@ -40,7 +40,7 @@ class FixFilter {
 
   FixReject? check(LatLng p, DateTime time, {bool mocked = false, DateTime? now}) {
     if (mocked) return FixReject.mock;
-    if (!inBangladesh(p)) return FixReject.outsideBangladesh;
+    if (!inIndia(p)) return FixReject.outsideIndia;
     if ((now ?? DateTime.now()).difference(time) > maxAge) return FixReject.tooOld;
     final last = _last, lastTime = _lastTime;
     if (last != null && lastTime != null) {
