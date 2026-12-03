@@ -53,16 +53,11 @@ void main() {
   testWidgets('two-finger spread zooms in', (tester) async {
     final r = await pump(tester);
     await pinch(tester, 100, 200);
-    // The recognizer eats its touch slop before accepting, so the measured
-    // scale is a bit under 2x: expect clearly more than half a level.
     expect(r.zoom(), inInclusiveRange(17.4, 18.0));
     expect(r.zooms.length, greaterThan(3));
   });
 
   testWidgets('pinch still works over a child with its own scale recognizer', (tester) async {
-    // flutter_map registers a ScaleGestureRecognizer even with
-    // InteractiveFlag.none; deeper in the tree, it would win the arena and
-    // swallow the pinch.
     final r = await pump(
       tester,
       child: GestureDetector(onScaleUpdate: (_) {}, child: const SizedBox.expand()),
@@ -154,8 +149,6 @@ void main() {
   testWidgets('two-finger twist rotates after the slop', (tester) async {
     final rots = await twist(tester, 60);
     final total = rots.fold(0.0, (a, b) => a + b);
-    // Clockwise twist reports positive degrees. The recognizer's own touch
-    // slop and our 12 deg rotate slop are not reported.
     expect(total, greaterThan(25));
     expect(total, lessThan(50));
     expect(rots.length, greaterThan(3));

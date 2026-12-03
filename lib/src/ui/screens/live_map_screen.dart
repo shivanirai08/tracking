@@ -6,29 +6,31 @@ import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart' as ll;
+import 'package:wakelock_plus/wakelock_plus.dart';
 
-import 'package:train_tracking/src/train/consist.dart';
 import 'package:train_tracking/src/core/geo.dart';
+import 'package:train_tracking/src/core/local_frame.dart';
+import 'package:train_tracking/src/map/map_gestures.dart';
+import 'package:train_tracking/src/map/tilt_view.dart';
+import 'package:train_tracking/src/map/track_bed.dart';
+import 'package:train_tracking/src/map/track_styles.dart';
 import 'package:train_tracking/src/rail/rail_graph.dart';
 import 'package:train_tracking/src/tracking/tracking_notifier.dart';
 import 'package:train_tracking/src/tracking/tracking_state.dart';
-import 'package:train_tracking/src/ui/widgets/status_sheet.dart';
-import 'package:train_tracking/src/ui/widgets/map_controls.dart';
-import 'package:train_tracking/src/ui/widgets/map_overlays.dart';
-import 'package:train_tracking/src/ui/widgets/settings_panel.dart';
-import 'package:train_tracking/src/map/map_gestures.dart';
-import 'package:train_tracking/src/map/track_bed.dart';
-import 'package:train_tracking/src/map/tilt_view.dart';
-import 'package:train_tracking/src/map/track_styles.dart';
+import 'package:train_tracking/src/train/consist.dart';
 import 'package:train_tracking/src/train/train_atlas.dart';
 import 'package:train_tracking/src/train/train_motion.dart';
 import 'package:train_tracking/src/train/train_sprite.dart';
+import 'package:train_tracking/src/ui/widgets/map_controls.dart';
+import 'package:train_tracking/src/ui/widgets/map_overlays.dart';
+import 'package:train_tracking/src/ui/widgets/settings_panel.dart';
+import 'package:train_tracking/src/ui/widgets/status_sheet.dart';
 
-typedef MapAssets = ({Map<CarKind, TrainAtlas> atlases, ui.Image gravel});
+typedef MapAssets = ({Map<VehicleKind, TrainAtlas> atlases, ui.Image gravel});
 
 final mapAssetsProvider = FutureProvider<MapAssets>((ref) async {
   final atlases = {
-    for (final k in CarKind.values)
+    for (final k in VehicleKind.values)
       k: await TrainAtlas.load(
         png: 'assets/train/train_${k.name}.png',
         meta: 'assets/train/train_${k.name}.json',
@@ -37,7 +39,8 @@ final mapAssetsProvider = FutureProvider<MapAssets>((ref) async {
   return (atlases: atlases, gravel: await GravelTexture.build());
 });
 
-/// Draws [trackingProvider] on a tilted map: camera follow/fly, gestures, sprites and overlays.
+typedef _Vehicles = ({List<VehicleSprite> sprites, Offset? pinAt, double pinRoof});
+
 class LiveMapScreen extends ConsumerStatefulWidget {
   const LiveMapScreen({super.key});
   @override
@@ -50,75 +53,90 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
   static const _mapUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   static const _labelsUrl =
       'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
+  static const _userAgent = 'io.github.chayanforyou.traintracking';
+  static const _fallbackCenter = LatLng(24.3, 91.3);
+  static const _followZoom = 17.0;
+  static const _camHeadingOffset = 25.0;
+  static const _vehicleDpPerUnit = 20.0;
 
   final _map = MapController();
-  bool _mapReady = false;
-  LatLng? _center;
-  final Map<int, int> _carFrames = {}; // last frame per car index (hysteresis)
-
   final _scaffold = GlobalKey<ScaffoldState>();
+  final Map<int, int> _vehicleFrames = {};
+  TrackGeometry? _track;
+  bool _mapReady = false;
+
   bool _is3d = true;
   bool _satellite = true;
   bool _stationNames = true;
   bool _coachPin = true;
   bool _panelOpen = false;
-  static const _followZoom = 17.0;
-  double _zoom = _followZoom;
-  // Parked camera position when not following (null = following).
+
+  LatLng? _center;
   LatLng? _camFix;
-  // Track shows ~31° right of screen-up; the tilt widens sideways angles (screen tan ≈ 1.36 ×
-  // ground tan), so the ground offset is ~25°.
-  static const _camHeadingOffset = 25.0;
-  // Ground direction pointing screen-up. flutter_map's rotation is clockwise map -> screen, so
-  // we pass rotation = -_camBearing and ground heading T shows at T - _camBearing.
+  double _zoom = _followZoom;
   double _camBearing = 0;
-  bool get _following => _camFix == null;
-  // Raster label tiles are upright only while the camera faces roughly north.
-  bool get _labelsUpright {
-    final b = approachAngle(0, _camBearing, 1);
-    return b <= 90 || b >= 270;
-  }
 
   late final AnimationController _fly = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 700),
   )..addListener(_onFly);
-  double _flyZoom0 = 0, _flyZoom1 = 0, _flyBearing0 = 0;
-  double? _flyBearing1;
   LatLng _flyFrom = const LatLng(0, 0);
+  double _flyFromZoom = 0, _flyToZoom = 0, _flyFromBearing = 0;
+  double? _flyToBearing;
   bool _flyHome = false;
-  bool get _flyingHome => _fly.isAnimating && _flyHome;
 
-  TrackingState get _t => ref.read(trackingProvider);
+  TrackingState get _tracking => ref.read(trackingProvider);
+
+  bool get _following => _camFix == null;
+  bool get _flyingHome => _fly.isAnimating && _flyHome;
+  bool get _canAim => _tracking.route != null && _tracking.onRail;
+
+  double get _bearing360 => approachAngle(0, _camBearing, 1);
+  bool get _labelsUpright => _bearing360 <= 90 || _bearing360 >= 270;
+  bool get _northUp => _bearing360 < 0.5 || _bearing360 > 359.5;
+
+  double get _aimBearing =>
+      _tracking.route!.bearingAround(_tracking.along, span: 400) - _camHeadingOffset;
+
+  double get _northOnScreenDeg =>
+      _is3d ? screenHeadingDeg(-_camBearing, TiltView.tiltRad) : -_camBearing;
+
+  Matrix4 get _tilt => _is3d ? TiltView.matrix : Matrix4.identity();
+  double get _zoomFactor => math.pow(2, _zoom - _followZoom).toDouble();
+
+  @override
+  void initState() {
+    super.initState();
+    WakelockPlus.enable();
+  }
 
   @override
   void dispose() {
+    WakelockPlus.disable();
     _fly.dispose();
     super.dispose();
   }
 
   void _onTracking(TrackingState? prev, TrackingState next) {
-    if (prev?.layoutEpoch != next.layoutEpoch || prev?.gen != next.gen) _carFrames.clear();
+    if (prev?.layoutEpoch != next.layoutEpoch || prev?.gen != next.gen) _vehicleFrames.clear();
     if (prev?.gen != next.gen) {
       _recenter();
       return;
     }
     final pos = next.trainPos;
     if (pos == null || !_following || _fly.isAnimating) return;
-    // Live fixes arrive every 1-4 s, so turn most of the way; ticks ease in over ~2 s.
     if (next.onRail && next.route != null) _aimCamera(prev?.fixSeq != next.fixSeq ? 0.7 : 0.03);
     _moveTo(pos);
   }
 
-  /// [ease] = fraction of the way the camera bearing moves toward its target (1 = snap).
   void _recenter({double ease = 1}) {
     if (_camFix != null) {
       _moveTo(_camFix!);
       return;
     }
-    final pos = _t.trainPos;
+    final pos = _tracking.trainPos;
     if (pos == null) return;
-    if (_t.route != null && _t.onRail) _aimCamera(ease);
+    if (_canAim) _aimCamera(ease);
     _moveTo(pos);
   }
 
@@ -126,12 +144,9 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
     _camBearing = approachAngle(_camBearing, _aimBearing, ease);
   }
 
-  // Long chord (±400 m): the camera turns with the line, not every kink.
-  double get _aimBearing => _t.route!.bearingAround(_t.along, span: 400) - _camHeadingOffset;
-
   void _moveTo(LatLng c) {
     _center = c;
-    if (_mapReady) _map.moveAndRotate(ll.LatLng(c.lat, c.lng), _zoom, -_camBearing);
+    if (_mapReady) _map.moveAndRotate(_toLl(c), _zoom, -_camBearing);
   }
 
   void _detach() {
@@ -139,26 +154,31 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
     _camFix ??= _center;
   }
 
-  void _zoomBy(double d) {
-    final base = _fly.isAnimating && !_flyHome ? _flyZoom1 : _zoom;
+  void _zoomBy(double delta) {
+    final base = _fly.isAnimating && !_flyHome ? _flyToZoom : _zoom;
     _detach();
-    _flyTo((base + d).clamp(14.0, 19.0), home: false);
+    _flyTo((base + delta).clamp(14.0, 19.0), home: false);
   }
 
   void _follow() => _flyTo(_followZoom, home: true);
+
+  void _faceNorth() {
+    _detach();
+    _flyTo(_zoom, home: false, bearing: 0);
+  }
 
   void _flyTo(double zoom, {required bool home, double? bearing}) {
     final from = _center;
     if (from == null) return;
     _flyHome = home;
-    _flyBearing1 = bearing;
     _flyFrom = from;
-    _flyBearing0 = _camBearing;
-    _flyZoom0 = _zoom;
-    _flyZoom1 = zoom;
-    final train = _t.trainPos;
-    final metres = home && train != null ? haversineMeters(from, train) : 0.0;
-    final ms = (350 + metres * 0.6 + (zoom - _zoom).abs() * 150).clamp(350, 900);
+    _flyFromZoom = _zoom;
+    _flyToZoom = zoom;
+    _flyFromBearing = _camBearing;
+    _flyToBearing = bearing;
+    final train = _tracking.trainPos;
+    final meters = home && train != null ? haversineMeters(from, train) : 0.0;
+    final ms = (350 + meters * 0.6 + (zoom - _zoom).abs() * 150).clamp(350, 900);
     _fly.duration = Duration(milliseconds: ms.round());
     _fly.forward(from: 0);
   }
@@ -166,28 +186,21 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
   void _onFly() {
     final done = _fly.isCompleted;
     final t = done ? 1.0 : Curves.easeInOutCubic.transform(_fly.value);
-    _zoom = _flyZoom0 + (_flyZoom1 - _flyZoom0) * t;
-    final to = _t.trainPos;
-    if (_flyHome && to != null) {
-      final c = LatLng(
-        _flyFrom.lat + (to.lat - _flyFrom.lat) * t,
-        _flyFrom.lng + (to.lng - _flyFrom.lng) * t,
-      );
-      if (_t.route != null && _t.onRail) {
-        _camBearing = approachAngle(_flyBearing0, _aimBearing, t);
-      }
+    _zoom = _flyFromZoom + (_flyToZoom - _flyFromZoom) * t;
+    final train = _tracking.trainPos;
+    if (_flyHome && train != null) {
+      if (_canAim) _camBearing = approachAngle(_flyFromBearing, _aimBearing, t);
       if (done) _camFix = null;
-      _moveTo(c);
+      _moveTo(lerpLatLng(_flyFrom, train, t));
     } else {
-      final b1 = _flyBearing1;
-      if (b1 != null) _camBearing = approachAngle(_flyBearing0, b1, t);
+      final toBearing = _flyToBearing;
+      if (toBearing != null) _camBearing = approachAngle(_flyFromBearing, toBearing, t);
       _moveTo(_camFix ?? _center!);
     }
     if (done && _flyHome) _zoom = _followZoom;
     setState(() {});
   }
 
-  /// Content follows the twist, so the bearing goes the other way. Stops following, like a pan.
   void _rotate(double deg) {
     if (_center == null) return;
     _detach();
@@ -196,52 +209,32 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
     setState(() {});
   }
 
-  void _faceNorth() {
+  void _setZoom(double zoom) {
     _detach();
-    _flyTo(_zoom, home: false, bearing: 0);
-  }
-
-  double get _northOnScreenDeg =>
-      _is3d ? screenHeadingDeg(-_camBearing, TiltView.tiltRad) : -_camBearing;
-
-  bool get _northUp {
-    final b = approachAngle(0, _camBearing, 1);
-    return b < 0.5 || b > 359.5;
-  }
-
-  void _setZoom(double z) {
-    _detach();
-    _zoom = z;
+    _zoom = zoom;
     _recenter();
     setState(() {});
   }
 
-  /// Screen delta -> ground metres via the tilt at the centre (x: 1/s0, y: 1/(s0·cos tilt)).
   void _pan(Offset delta) {
     if (_center == null) return;
     _detach();
-    final c = _camFix!;
-    final mpp = metresPerPixel(c.lat, _zoom);
-    final sx = _is3d ? TiltView.zoomIn : 1.0;
-    final sy = _is3d ? TiltView.zoomIn * math.cos(TiltView.tiltRad) : 1.0;
-    final g = rotateOffset(Offset(delta.dx / sx, delta.dy / sy), _camBearing);
-    final dE = -g.dx * mpp, dN = g.dy * mpp;
-    _camFix = LatLng(
-      c.lat + dN / 111320.0,
-      c.lng + dE / (111320.0 * math.cos(c.lat * math.pi / 180)),
-    );
+    final fix = _camFix!;
+    final metersPerPx = metresPerPixel(fix.lat, _zoom);
+    final scaleX = _is3d ? TiltView.zoomIn : 1.0;
+    final scaleY = _is3d ? TiltView.zoomIn * math.cos(TiltView.tiltRad) : 1.0;
+    final ground = rotateOffset(Offset(delta.dx / scaleX, delta.dy / scaleY), _camBearing);
+    _camFix = LocalFrame(fix).toLatLng(Vec2(-ground.dx * metersPerPx, ground.dy * metersPerPx));
     _recenter();
     setState(() {});
   }
 
-  Matrix4 get _tilt => _is3d ? TiltView.matrix : Matrix4.identity();
-
-  // Logical px per sprite model unit at the map centre; at the follow zoom a coach is ~80 dp
-  // (~2.5x true). Independent of the atlas resolution.
-  static const _carDpPerUnit = 20.0;
-  double get _zoomFactor => math.pow(2, _zoom - _followZoom).toDouble();
-
-  TrackGeometry? _track;
+  void _switchDrive(Drive drive) {
+    _fly.stop();
+    _camFix = null;
+    _zoom = _followZoom;
+    ref.read(trackingProvider.notifier).setDrive(drive);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -251,30 +244,17 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
     final graph = ref.watch(railGraphProvider).value;
     final loaded = assets.value;
     if (loaded == null || graph == null || !t.ready) {
-      final msg = assets.hasError ? 'Could not load map data: ${assets.error}' : t.status;
-      return _statusBar(
-        lightIcons: true,
-        child: Scaffold(
-          backgroundColor: const Color(0xFF26331F),
-          body: Center(
-            child: Text(msg, style: const TextStyle(color: Colors.white)),
-          ),
-        ),
+      return _loadingScreen(
+        assets.hasError ? 'Could not load map data: ${assets.error}' : t.status,
       );
     }
-    final atlases = loaded.atlases;
-    final route = t.route;
 
     _track ??= TrackGeometry([for (final e in graph.edges) e.points.map(_toLl).toList()]);
-    final tilt = _tilt;
-
-    final stops = route?.stops ?? const <RouteStop>[];
-    final map = _buildMap(stops, loaded.gravel);
+    final map = _buildMap(t.route?.stops ?? const [], loaded.gravel);
 
     return _statusBar(
       lightIcons: _satellite,
-      // With predictive back the system only asks the app when it says it can pop, so claim
-      // Back while the panel is open and close it instead of leaving the app.
+      // Predictive back: claim Back while the panel is open, to close it.
       child: PopScope(
         canPop: !_panelOpen,
         onPopInvokedWithResult: (didPop, _) {
@@ -283,222 +263,204 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
         child: Scaffold(
           key: _scaffold,
           onEndDrawerChanged: (open) => setState(() => _panelOpen = open),
-          // Edge swipes belong to the map; the panel opens from its button.
           endDrawerEnableOpenDragGesture: false,
           endDrawer: _settings(t),
-          body: LayoutBuilder(
-            builder: (context, box) {
-              // Camera focus (the loco) sits at ~49% of the height.
-              final lift = _is3d ? box.maxHeight * 0.01 : 0.0;
-              final screenC = box.biggest.center(Offset.zero) - Offset(0, lift);
-              Offset project(Offset d) => screenC + MatrixUtils.transformPoint(tilt, d);
-              // Screen px per map px at the centre; includes the 1.5x zoom-in.
-              final s0 = (project(const Offset(1, 0)) - project(Offset.zero)).distance;
-
-              final coach = atlases[CarKind.coach]!;
-              final dispScale = _carDpPerUnit / coach.pxPerUnit * _zoomFactor;
-              final center = _center ?? t.trainPos ?? const LatLng(24.3, 91.3);
-              final unitM = coach.pxPerUnit * dispScale / s0 * metresPerPixel(center.lat, _zoom);
-
-              final sprites = <CarSprite>[];
-              Offset? pinAt;
-              double pinRoof = 0;
-              Offset groundPx(LatLng q) =>
-                  rotateOffset(mercatorDelta(q, center, _zoom), -_camBearing);
-              // Sprite scale at a ground point: sideways map shrink there vs. the centre.
-              double scaleAt(Offset d) =>
-                  dispScale * (project(d + const Offset(1, 0)) - project(d)).distance / s0;
-              // Sprite yaw matching how the rail LOOKS at [q]: perspective bends directions off-centre,
-              // so project a short rail piece and invert the bake tilt (screen = (sin g, cos g·cos t)).
-              double screenYaw(LatLng q, double bearing) {
-                final rel = bearing - _camBearing;
-                if (!_is3d) return rel;
-                final b = bearing * math.pi / 180;
-                final u = rotateOffset(Offset(math.sin(b), -math.cos(b)), -_camBearing) * 4;
-                final d = groundPx(q);
-                final v = project(d + u) - project(d - u);
-                if (v.distance < 1e-6) return rel;
-                final g = math.atan2(v.dx, -v.dy / math.cos(TiltView.tiltRad)) * 180 / math.pi;
-                // Keep the result on the same side as the ground heading (the
-                // loco's flipbook covers 360°, nose matters).
-                return rel + angleDiffDeg(rel, g);
-              }
-
-              double halfLen(CarKind k, LatLng q, double bearing) {
-                final atlas = atlases[k]!;
-                final r = screenYaw(q, bearing) * math.pi / 180;
-                final f = _is3d
-                    ? math.sqrt(
-                        math.pow(math.sin(r), 2) +
-                            math.pow(math.cos(r) * math.cos(TiltView.tiltRad), 2),
-                      )
-                    : 1.0;
-                return Consist.lengthUnits[k]! / 2 * atlas.pxPerUnit * scaleAt(groundPx(q)) * f;
-              }
-
-              final placed = route != null && t.onRail
-                  ? t.consist.layoutOnScreen(
-                      route,
-                      t.along,
-                      unitM,
-                      toScreen: (q) => project(groundPx(q)),
-                      halfLenPx: halfLen,
-                    )
-                  : const <CarPlacement>[];
-              final rawPos = t.trainPos;
-              final rawAt = !t.onRail && rawPos != null ? project(groundPx(rawPos)) : null;
-              for (final car in placed) {
-                final d = groundPx(car.pos);
-                // Near/past the horizon the perspective divide flips sign; skip it,
-                // and anything well off screen.
-                if (_is3d && TiltView.pastHorizon(d)) continue;
-                final p = project(d);
-                if (p.dx < -300 ||
-                    p.dx > box.maxWidth + 300 ||
-                    p.dy < -300 ||
-                    p.dy > box.maxHeight + 300) {
-                  continue;
-                }
-                final scale = scaleAt(d);
-                final atlas = atlases[car.kind]!;
-                final rel = screenYaw(car.pos, car.bearing);
-                final frame = atlas.frameForSticky(rel, _carFrames[car.index], stickiness: 0.6);
-                _carFrames[car.index] = frame;
-                final residual = _is3d
-                    ? residualScreenRotationDeg(
-                        rel,
-                        atlas.frameYaw(frame),
-                        atlas.spanDeg,
-                        TiltView.tiltRad,
-                      )
-                    : 0.0;
-                sprites.add(
-                  CarSprite(
-                    atlas,
-                    frame,
-                    p,
-                    scale,
-                    kind: car.kind,
-                    bearing: rel,
-                    residualDeg: residual,
-                  ),
-                );
-                if (car.letter == coachLetters.first) {
-                  pinAt = p;
-                  // Roof above the sprite anchor. The anchor is at mid body height
-                  // (atlas anchorY), so the roof is ~half the body height above it.
-                  pinRoof = _is3d
-                      ? (0.8 * atlas.pxPerUnit - (0.5 - atlas.anchorY) * atlas.frameH) * scale
-                      : 0;
-                }
-              }
-
-              final labels = <(Offset, String)>[];
-              if (_stationNames && _zoom >= 14.5) {
-                for (final st in stops) {
-                  final d = groundPx(st.station.pos);
-                  if (_is3d && TiltView.pastHorizon(d)) continue;
-                  final p = project(d);
-                  if (p.dx < -60 ||
-                      p.dx > box.maxWidth + 60 ||
-                      p.dy < 40 ||
-                      p.dy > box.maxHeight * 0.78) {
-                    continue;
-                  }
-                  labels.add((p, st.station.en));
-                }
-              }
-
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  MapGestures(
-                    zoom: _zoom,
-                    onZoom: _setZoom,
-                    onPan: _pan,
-                    onRotate: _rotate,
-                    child: ClipRect(
-                      // Oversized so the tilted plane covers every corner; same centre, so
-                      // sprite projection is unaffected.
-                      child: Transform.translate(
-                        offset: Offset(0, -lift),
-                        child: OverflowBox(
-                          maxWidth: box.maxWidth * (_is3d ? 1.6 : 1.0),
-                          maxHeight: _is3d
-                              ? 2 * TiltView.mapHalfExtent(box.maxHeight / 2 + lift)
-                              : box.maxHeight,
-                          child: Transform(
-                            alignment: Alignment.center,
-                            transform: tilt,
-                            child: map,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  IgnorePointer(
-                    child: CustomPaint(painter: ConsistPainter(sprites, flat: !_is3d)),
-                  ),
-                  if (rawAt != null)
-                    Positioned(
-                      left: rawAt.dx - PositionDot.size / 2,
-                      top: rawAt.dy - PositionDot.size / 2,
-                      child: const IgnorePointer(child: PositionDot()),
-                    ),
-                  if (pinAt != null && _coachPin)
-                    Positioned(
-                      // ignore taps so pan/zoom works over the pin too
-                      left: pinAt.dx - CoachPin.width / 2,
-                      top: pinAt.dy - pinRoof - CoachPin.height,
-                      child: IgnorePointer(child: CoachPin(letter: coachLetters.first)),
-                    ),
-                  // Above the train and pin, so a passing train never hides the name.
-                  for (final (p, name) in labels)
-                    Positioned(
-                      left: p.dx,
-                      top: p.dy - 34,
-                      child: IgnorePointer(
-                        child: FractionalTranslation(
-                          translation: const Offset(-0.5, 0),
-                          child: StationLabel(name),
-                        ),
-                      ),
-                    ),
-                  SafeArea(
-                    child: Stack(
-                      children: [
-                        Positioned(left: 15, top: 22, child: BackPill(onTap: SystemNavigator.pop)),
-                        Positioned(
-                          right: 15,
-                          top: 22,
-                          child: SettingsPill(onTap: () => _scaffold.currentState?.openEndDrawer()),
-                        ),
-                        Positioned(
-                          left: 70,
-                          right: 70,
-                          top: 28,
-                          child: IgnorePointer(child: _statusChips(t)),
-                        ),
-                        Positioned(left: 15, right: 15, bottom: 10, child: _bottomPanel(t)),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
+          body: LayoutBuilder(builder: (context, box) => _mapView(box, t, loaded.atlases, map)),
         ),
       ),
     );
   }
 
-  // White icons over imagery or the loading screen, black over the light street map.
+  Widget _loadingScreen(String message) => _statusBar(
+    lightIcons: true,
+    child: Scaffold(
+      backgroundColor: const Color(0xFF26331F),
+      body: Center(
+        child: Text(message, style: const TextStyle(color: Colors.white)),
+      ),
+    ),
+  );
+
+  Widget _mapView(
+    BoxConstraints box,
+    TrackingState t,
+    Map<VehicleKind, TrainAtlas> atlases,
+    Widget map,
+  ) {
+    final lift = _is3d ? box.maxHeight * 0.01 : 0.0;
+    final view = _ScreenProjection(
+      center: _center ?? t.trainPos ?? _fallbackCenter,
+      zoom: _zoom,
+      camBearing: _camBearing,
+      is3d: _is3d,
+      tilt: _tilt,
+      screenCenter: box.biggest.center(Offset.zero) - Offset(0, lift),
+    );
+    final vehicles = _layoutVehicles(view, t, atlases, box.biggest);
+    final pinAt = vehicles.pinAt;
+    final rawPos = t.trainPos;
+    final rawAt = !t.onRail && rawPos != null ? view.toScreen(rawPos) : null;
+    final labels = _stationLabels(view, t.route?.stops ?? const [], box.biggest);
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        MapGestures(
+          zoom: _zoom,
+          onZoom: _setZoom,
+          onPan: _pan,
+          onRotate: _rotate,
+          child: _tiltedMap(box, lift, map),
+        ),
+        IgnorePointer(
+          child: CustomPaint(painter: ConsistPainter(vehicles.sprites, flat: !_is3d)),
+        ),
+        if (rawAt != null)
+          Positioned(
+            left: rawAt.dx - PositionDot.size / 2,
+            top: rawAt.dy - PositionDot.size / 2,
+            child: const IgnorePointer(child: PositionDot()),
+          ),
+        if (pinAt != null && _coachPin)
+          Positioned(
+            left: pinAt.dx - CoachPin.width / 2,
+            top: pinAt.dy - vehicles.pinRoof - CoachPin.height,
+            child: IgnorePointer(child: CoachPin(letter: coachLetters.first)),
+          ),
+        for (final (p, name) in labels)
+          Positioned(
+            left: p.dx,
+            top: p.dy - 34,
+            child: IgnorePointer(
+              child: FractionalTranslation(
+                translation: const Offset(-0.5, 0),
+                child: StationLabel(name),
+              ),
+            ),
+          ),
+        _chrome(t),
+      ],
+    );
+  }
+
+  Widget _tiltedMap(BoxConstraints box, double lift, Widget map) => ClipRect(
+    child: Transform.translate(
+      offset: Offset(0, -lift),
+      child: OverflowBox(
+        maxWidth: box.maxWidth * (_is3d ? 1.6 : 1.0),
+        maxHeight: _is3d ? 2 * TiltView.mapHalfExtent(box.maxHeight / 2 + lift) : box.maxHeight,
+        child: Transform(alignment: Alignment.center, transform: _tilt, child: map),
+      ),
+    ),
+  );
+
+  _Vehicles _layoutVehicles(
+    _ScreenProjection view,
+    TrackingState t,
+    Map<VehicleKind, TrainAtlas> atlases,
+    Size size,
+  ) {
+    final route = t.route;
+    if (route == null || !t.onRail) return (sprites: const [], pinAt: null, pinRoof: 0);
+
+    final coach = atlases[VehicleKind.coach]!;
+    final vehicleScale = _vehicleDpPerUnit / coach.pxPerUnit * _zoomFactor;
+    final metersPerUnit =
+        coach.pxPerUnit *
+        vehicleScale /
+        view.pxPerGroundPx *
+        metresPerPixel(view.center.lat, _zoom);
+    double scaleAt(Offset ground) => vehicleScale * view.depthScaleAt(ground);
+    double halfLength(VehicleKind kind, LatLng q, double bearing) =>
+        Consist.lengthUnits[kind]! /
+        2 *
+        atlases[kind]!.pxPerUnit *
+        scaleAt(view.ground(q)) *
+        view.foreshortening(view.screenYaw(q, bearing));
+
+    final placed = t.consist.layoutOnScreen(
+      route,
+      t.along,
+      metersPerUnit,
+      toScreen: view.toScreen,
+      halfLenPx: halfLength,
+    );
+    final visible = (Offset.zero & size).inflate(300);
+    final sprites = <VehicleSprite>[];
+    Offset? pinAt;
+    double pinRoof = 0;
+    for (final vehicle in placed) {
+      final ground = view.ground(vehicle.pos);
+      if (view.pastHorizon(ground)) continue;
+      final p = view.project(ground);
+      if (!visible.contains(p)) continue;
+      final scale = scaleAt(ground);
+      final atlas = atlases[vehicle.kind]!;
+      final yaw = view.screenYaw(vehicle.pos, vehicle.bearing);
+      final frame = atlas.frameForSticky(yaw, _vehicleFrames[vehicle.index], stickiness: 0.6);
+      _vehicleFrames[vehicle.index] = frame;
+      final residual = _is3d
+          ? residualScreenRotationDeg(yaw, atlas.frameYaw(frame), atlas.spanDeg, TiltView.tiltRad)
+          : 0.0;
+      sprites.add(
+        VehicleSprite(
+          atlas,
+          frame,
+          p,
+          scale,
+          kind: vehicle.kind,
+          bearing: yaw,
+          residualDeg: residual,
+        ),
+      );
+      if (vehicle.letter == coachLetters.first) {
+        pinAt = p;
+        pinRoof = _is3d
+            ? (0.8 * atlas.pxPerUnit - (0.5 - atlas.anchorY) * atlas.frameH) * scale
+            : 0;
+      }
+    }
+    return (sprites: sprites, pinAt: pinAt, pinRoof: pinRoof);
+  }
+
+  List<(Offset, String)> _stationLabels(_ScreenProjection view, List<RouteStop> stops, Size size) {
+    if (!_stationNames || _zoom < 14.5) return const [];
+    final area = Rect.fromLTRB(-60, 40, size.width + 60, size.height * 0.78);
+    final labels = <(Offset, String)>[];
+    for (final stop in stops) {
+      final ground = view.ground(stop.station.pos);
+      if (view.pastHorizon(ground)) continue;
+      final p = view.project(ground);
+      if (area.contains(p)) labels.add((p, stop.station.en));
+    }
+    return labels;
+  }
+
+  Widget _chrome(TrackingState t) => SafeArea(
+    child: Stack(
+      children: [
+        Positioned(left: 15, top: 22, child: BackPill(onTap: SystemNavigator.pop)),
+        Positioned(
+          right: 15,
+          top: 22,
+          child: SettingsPill(onTap: () => _scaffold.currentState?.openEndDrawer()),
+        ),
+        Positioned(left: 70, right: 70, top: 28, child: IgnorePointer(child: _statusChips(t))),
+        Positioned(left: 15, right: 15, bottom: 10, child: _bottomPanel(t)),
+      ],
+    ),
+  );
+
   static Widget _statusBar({required bool lightIcons, required Widget child}) =>
       AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
           statusBarIconBrightness: lightIcons ? Brightness.light : Brightness.dark,
-          statusBarBrightness: lightIcons ? Brightness.dark : Brightness.light, // iOS
+          statusBarBrightness: lightIcons ? Brightness.dark : Brightness.light,
+          systemNavigationBarColor: Colors.transparent,
+          systemNavigationBarDividerColor: Colors.transparent,
+          systemNavigationBarContrastEnforced: false,
+          systemNavigationBarIconBrightness: lightIcons ? Brightness.light : Brightness.dark,
         ),
         child: child,
       );
@@ -509,7 +471,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
     return FlutterMap(
       mapController: _map,
       options: MapOptions(
-        initialCenter: _toLl(_center ?? const LatLng(24.3, 91.3)),
+        initialCenter: _toLl(_center ?? _fallbackCenter),
         initialZoom: _zoom,
         initialRotation: -_camBearing,
         interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
@@ -521,18 +483,12 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
       children: [
         TileLayer(
           urlTemplate: _satellite ? _satUrl : _mapUrl,
-          userAgentPackageName: 'io.github.chayanforyou.traintracking',
-          // Esri imagery stops at z17 over rural Bangladesh and serves grey tiles above;
-          // upscale z17 instead. OSM has real z19 tiles.
+          userAgentPackageName: _userAgent,
+          // Esri has no rural tiles above z17: upscale z17.
           maxNativeZoom: _satellite ? 17 : 19,
         ),
-        // Raster labels turn with the map and read upside down past ±90°, so hide them then.
         if (_satellite && _labelsUpright)
-          TileLayer(
-            urlTemplate: _labelsUrl,
-            userAgentPackageName: 'io.github.chayanforyou.traintracking',
-            maxNativeZoom: 19,
-          ),
+          TileLayer(urlTemplate: _labelsUrl, userAgentPackageName: _userAgent, maxNativeZoom: 19),
         TrackBedLayer(
           geometry: _track!,
           strokes: _satellite ? satelliteTrack : streetTrack,
@@ -604,23 +560,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: Text(
-                      _satellite ? 'Esri, Maxar' : '© OpenStreetMap',
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: _satellite
-                            ? Colors.white.withValues(alpha: 0.9)
-                            : const Color(0xFF3C4043),
-                        shadows: _satellite
-                            ? const [Shadow(color: Colors.black54, blurRadius: 2)]
-                            : null,
-                      ),
-                    ),
-                  ),
-                ),
+                Expanded(child: _attribution()),
                 MapControls(
                   is3d: _is3d,
                   onToggle3d: () => setState(() => _is3d = !_is3d),
@@ -628,8 +568,6 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
                   onZoomIn: () => _zoomBy(1),
                   onZoomOut: () => _zoomBy(-1),
                   onToggleBasemap: () => setState(() => _satellite = !_satellite),
-                  // Compass only while parked and turned off north;
-                  // while following, the camera aims along the track.
                   compassDeg: _northOnScreenDeg,
                   onCompass: !_following && !_flyingHome && !_northUp ? _faceNorth : null,
                 ),
@@ -657,15 +595,20 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
     );
   }
 
-  void _switchDrive(Drive d) {
-    _fly.stop();
-    _camFix = null;
-    _zoom = _followZoom;
-    ref.read(trackingProvider.notifier).setDrive(d);
-  }
+  Widget _attribution() => Padding(
+    padding: const EdgeInsets.only(bottom: 2),
+    child: Text(
+      _satellite ? 'Esri, Maxar' : '© OpenStreetMap',
+      style: TextStyle(
+        fontSize: 10,
+        color: _satellite ? Colors.white.withValues(alpha: 0.9) : const Color(0xFF3C4043),
+        shadows: _satellite ? const [Shadow(color: Colors.black54, blurRadius: 2)] : null,
+      ),
+    ),
+  );
 
   Widget _settings(TrackingState t) {
-    final tracking = ref.read(trackingProvider.notifier);
+    final notifier = ref.read(trackingProvider.notifier);
     return SettingsPanel(
       drive: t.drive,
       onDrive: (d) {
@@ -675,13 +618,13 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
       minSpeedFactor: TrackingNotifier.minSpeedFactor,
       maxSpeedFactor: TrackingNotifier.maxSpeedFactor,
       baseTopKmh: TrackingNotifier.demoTopKmh,
-      onSpeedFactor: tracking.setSpeedFactor,
+      onSpeedFactor: notifier.setSpeedFactor,
       coachKAtFront: t.consist.kAtFront,
-      onCoachKAtFront: tracking.setCoachKAtFront,
-      is3d: _is3d,
-      onIs3d: (v) => setState(() => _is3d = v),
-      satellite: _satellite,
-      onSatellite: (v) => setState(() => _satellite = v),
+      onCoachKAtFront: notifier.setCoachKAtFront,
+      gapUnits: t.consist.gapUnits,
+      minGapUnits: Consist.minGapUnits,
+      maxGapUnits: Consist.maxGapUnits,
+      onGapUnits: notifier.setGapUnits,
       stationNames: _stationNames,
       onStationNames: (v) => setState(() => _stationNames = v),
       coachPin: _coachPin,
@@ -698,5 +641,56 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
     final h = at.hour % 12 == 0 ? 12 : at.hour % 12;
     final m = at.minute.toString().padLeft(2, '0');
     return '$h:$m ${at.hour < 12 ? 'AM' : 'PM'}';
+  }
+}
+
+class _ScreenProjection {
+  final LatLng center;
+  final double zoom;
+  final double camBearing;
+  final bool is3d;
+  final Matrix4 tilt;
+  final Offset screenCenter;
+
+  _ScreenProjection({
+    required this.center,
+    required this.zoom,
+    required this.camBearing,
+    required this.is3d,
+    required this.tilt,
+    required this.screenCenter,
+  });
+
+  late final double pxPerGroundPx = (project(const Offset(1, 0)) - project(Offset.zero)).distance;
+
+  Offset ground(LatLng q) => rotateOffset(mercatorDelta(q, center, zoom), -camBearing);
+
+  Offset project(Offset ground) => screenCenter + MatrixUtils.transformPoint(tilt, ground);
+
+  Offset toScreen(LatLng q) => project(ground(q));
+
+  bool pastHorizon(Offset ground) => is3d && TiltView.pastHorizon(ground);
+
+  double depthScaleAt(Offset ground) =>
+      (project(ground + const Offset(1, 0)) - project(ground)).distance / pxPerGroundPx;
+
+  double screenYaw(LatLng q, double bearing) {
+    final rel = bearing - camBearing;
+    if (!is3d) return rel;
+    final b = bearing.toRad;
+    final step = rotateOffset(Offset(math.sin(b), -math.cos(b)), -camBearing) * 4;
+    final d = ground(q);
+    final v = project(d + step) - project(d - step);
+    if (v.distance < 1e-6) return rel;
+    final seen = math.atan2(v.dx, -v.dy / math.cos(TiltView.tiltRad)).toDeg;
+    return rel + angleDiffDeg(rel, seen);
+  }
+
+  double foreshortening(double yawDeg) {
+    if (!is3d) return 1;
+    final r = yawDeg.toRad;
+    return math.sqrt(
+      math.pow(math.sin(r), 2) + math.pow(math.cos(r) * math.cos(TiltView.tiltRad), 2),
+    );
   }
 }

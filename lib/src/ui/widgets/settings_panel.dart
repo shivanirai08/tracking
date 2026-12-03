@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:train_tracking/src/tracking/tracking_state.dart';
 import 'package:train_tracking/src/ui/widgets/status_sheet.dart';
 
-/// Side panel (end drawer): data source, demo speed and map view options.
 class SettingsPanel extends StatelessWidget {
   final Drive drive;
   final ValueChanged<Drive> onDrive;
@@ -13,8 +12,11 @@ class SettingsPanel extends StatelessWidget {
   final ValueChanged<double> onSpeedFactor;
   final bool coachKAtFront;
   final ValueChanged<bool> onCoachKAtFront;
-  final bool is3d, satellite, stationNames, coachPin;
-  final ValueChanged<bool> onIs3d, onSatellite, onStationNames, onCoachPin;
+  final double gapUnits;
+  final double minGapUnits, maxGapUnits;
+  final ValueChanged<double> onGapUnits;
+  final bool stationNames, coachPin;
+  final ValueChanged<bool> onStationNames, onCoachPin;
 
   const SettingsPanel({
     super.key,
@@ -27,10 +29,10 @@ class SettingsPanel extends StatelessWidget {
     required this.onSpeedFactor,
     required this.coachKAtFront,
     required this.onCoachKAtFront,
-    required this.is3d,
-    required this.onIs3d,
-    required this.satellite,
-    required this.onSatellite,
+    required this.gapUnits,
+    required this.minGapUnits,
+    required this.maxGapUnits,
+    required this.onGapUnits,
     required this.stationNames,
     required this.onStationNames,
     required this.coachPin,
@@ -39,6 +41,7 @@ class SettingsPanel extends StatelessWidget {
 
   static const _font = StatusSheet.font;
   static const _green = StatusSheet.green;
+  static const _gapStep = 0.05;
 
   @override
   Widget build(BuildContext context) {
@@ -153,9 +156,29 @@ class SettingsPanel extends StatelessWidget {
                   : 'Last coach, at the end of the train.',
               style: _font(11.5, weight: FontWeight.w400, color: StatusSheet.grey),
             ),
+            _section('COACH GAP'),
+            Text('${gapUnits.toStringAsFixed(2)} units', style: _font(17, weight: FontWeight.w600)),
+            Row(
+              children: [
+                _stepButton(Icons.remove_rounded, () => onGapUnits(gapUnits - _gapStep)),
+                Expanded(
+                  child: Slider(
+                    value: gapUnits.clamp(minGapUnits, maxGapUnits),
+                    min: minGapUnits,
+                    max: maxGapUnits,
+                    divisions: ((maxGapUnits - minGapUnits) / _gapStep).round(),
+                    activeColor: _green,
+                    onChanged: onGapUnits,
+                  ),
+                ),
+                _stepButton(Icons.add_rounded, () => onGapUnits(gapUnits + _gapStep)),
+              ],
+            ),
+            Text(
+              'Space between vehicles; a vehicle is 4 units long.',
+              style: _font(11.5, weight: FontWeight.w400, color: StatusSheet.grey),
+            ),
             _section('MAP'),
-            _switch(Icons.view_in_ar_rounded, '3D tilt', is3d, onIs3d),
-            _switch(Icons.satellite_alt_rounded, 'Satellite imagery', satellite, onSatellite),
             _switch(Icons.label_outline_rounded, 'Station names', stationNames, onStationNames),
             _switch(Icons.push_pin_outlined, 'Coach pin (ক)', coachPin, onCoachPin),
           ],

@@ -11,7 +11,7 @@ class StatusSheet extends StatelessWidget {
   final String delay;
   final String origin;
   final String dest;
-  final double progress; // 0..1 along the route
+  final double progress;
   final int stops;
 
   const StatusSheet({
@@ -31,8 +31,8 @@ class StatusSheet extends StatelessWidget {
 
   static const green = Color(0xFF14773A);
   static const ink = Color(0xFF19261F);
-  static const grey = Color(0xFF606F66); // captions: Updated, NEXT, SPEED, DELAY, km/h
-  static const slate = Color(0xFF36433B); // caption values: 1m ago, distance, ETA
+  static const grey = Color(0xFF606F66);
+  static const slate = Color(0xFF36433B);
   static const brown = Color(0xFF6E4017);
 
   static TextStyle font(
@@ -93,7 +93,7 @@ class StatusSheet extends StatelessWidget {
             children: [
               Expanded(
                 flex: 40,
-                child: _col(
+                child: _labeled(
                   'NEXT',
                   detail: ' · $nextDistance · $nextEta',
                   Text(nextStation, maxLines: 1, style: font(17.5, weight: FontWeight.w400)),
@@ -101,7 +101,7 @@ class StatusSheet extends StatelessWidget {
               ),
               Expanded(
                 flex: 21,
-                child: _col(
+                child: _labeled(
                   'SPEED',
                   Text.rich(
                     TextSpan(
@@ -121,7 +121,7 @@ class StatusSheet extends StatelessWidget {
               ),
               Expanded(
                 flex: 17,
-                child: _col(
+                child: _labeled(
                   'DELAY',
                   Text(
                     delay,
@@ -139,7 +139,7 @@ class StatusSheet extends StatelessWidget {
     );
   }
 
-  Widget _col(String label, Widget value, {String? detail}) {
+  Widget _labeled(String label, Widget value, {String? detail}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -235,9 +235,9 @@ class _RailPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     const green = StatusSheet.green;
     final y = size.height / 2;
-    final px = size.width * progress;
+    final filledX = size.width * progress;
     canvas.drawLine(
-      Offset(px, y),
+      Offset(filledX, y),
       Offset(size.width, y),
       Paint()
         ..color = const Color(0xFFE1E4E7)
@@ -245,7 +245,7 @@ class _RailPainter extends CustomPainter {
     );
     canvas.drawLine(
       Offset(0, y),
-      Offset(px, y),
+      Offset(filledX, y),
       Paint()
         ..color = green
         ..strokeWidth = 2,
@@ -253,7 +253,7 @@ class _RailPainter extends CustomPainter {
 
     for (var i = 0; i < stops; i++) {
       final x = size.width * (i + 1) / (stops + 1);
-      final c = x <= px ? green : const Color(0xFFC3C8CC);
+      final ringColor = x <= filledX ? green : const Color(0xFFC3C8CC);
       canvas.drawCircle(Offset(x, y), 2.6, Paint()..color = Colors.white);
       canvas.drawCircle(
         Offset(x, y),
@@ -261,12 +261,13 @@ class _RailPainter extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.3
-          ..color = c,
+          ..color = ringColor,
       );
     }
-    canvas.drawCircle(Offset(px, y), 7.5, Paint()..color = const Color(0x3314773A));
-    canvas.drawCircle(Offset(px, y), 6, Paint()..color = Colors.white);
-    canvas.drawCircle(Offset(px, y), 4.4, Paint()..color = green);
+    final head = Offset(filledX, y);
+    canvas.drawCircle(head, 7.5, Paint()..color = const Color(0x3314773A));
+    canvas.drawCircle(head, 6, Paint()..color = Colors.white);
+    canvas.drawCircle(head, 4.4, Paint()..color = green);
   }
 
   @override

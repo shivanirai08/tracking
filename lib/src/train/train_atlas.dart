@@ -3,8 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart' show rootBundle;
 
-/// Pre-baked flipbook: one tilted-camera render per yaw in a [cols] x [rows] grid. Drawing a
-/// heading just blits the nearest frame, so there is no 3D cost at runtime.
 class TrainAtlas {
   final ui.Image image;
   final int frames;
@@ -13,14 +11,13 @@ class TrainAtlas {
   final int frameW;
   final int frameH;
   final double degPerFrame;
-  // Yaw range the frames cover: 360 for asymmetric cars (locomotive), 180 for
-  // cars that look the same from both ends (coaches) — half the frames.
+  // 360 for the loco, 180 for coaches (identical end to end).
   final double spanDeg;
   final double pxPerUnit;
-  final double carLength;
-  final double carGap;
-  final double headingOffsetDeg; // atlas yaw-0 orientation vs geographic north
-  final double anchorX; // 0..1 within a cell: train ground-contact point
+  final double vehicleLength;
+  final double vehicleGap;
+  final double headingOffsetDeg;
+  final double anchorX;
   final double anchorY;
 
   TrainAtlas._({
@@ -33,8 +30,8 @@ class TrainAtlas {
     required this.degPerFrame,
     required this.spanDeg,
     required this.pxPerUnit,
-    required this.carLength,
-    required this.carGap,
+    required this.vehicleLength,
+    required this.vehicleGap,
     required this.headingOffsetDeg,
     required this.anchorX,
     required this.anchorY,
@@ -44,9 +41,9 @@ class TrainAtlas {
     final m = jsonDecode(await rootBundle.loadString(meta)) as Map;
     final bytes = await rootBundle.load(png);
     final codec = await ui.instantiateImageCodec(bytes.buffer.asUint8List());
-    final frame = await codec.getNextFrame();
+    final decoded = await codec.getNextFrame();
     return TrainAtlas._(
-      image: frame.image,
+      image: decoded.image,
       frames: (m['frames'] as num).toInt(),
       cols: (m['cols'] as num).toInt(),
       rows: (m['rows'] as num).toInt(),
@@ -55,8 +52,8 @@ class TrainAtlas {
       degPerFrame: (m['degPerFrame'] as num).toDouble(),
       spanDeg: (m['spanDeg'] as num?)?.toDouble() ?? 360.0,
       pxPerUnit: (m['pxPerUnit'] as num?)?.toDouble() ?? 1.0,
-      carLength: (m['carLength'] as num?)?.toDouble() ?? 0.0,
-      carGap: (m['carGap'] as num?)?.toDouble() ?? 0.0,
+      vehicleLength: (m['vehicleLength'] as num?)?.toDouble() ?? 0.0,
+      vehicleGap: (m['vehicleGap'] as num?)?.toDouble() ?? 0.0,
       headingOffsetDeg: (m['headingOffsetDeg'] as num?)?.toDouble() ?? 90.0,
       anchorX: (m['anchorX'] as num?)?.toDouble() ?? 0.5,
       anchorY: (m['anchorY'] as num?)?.toDouble() ?? 0.5,
@@ -70,8 +67,6 @@ class TrainAtlas {
     frames: frames,
   );
 
-  /// Keeps [previous] while within [stickiness] of a frame step, so a car doesn't flicker
-  /// between neighbouring frames near a boundary.
   int frameForSticky(double bearingDeg, int? previous, {double stickiness = 0.8}) =>
       stickyFrameIndex(
         bearingDeg: bearingDeg,
@@ -97,12 +92,11 @@ class TrainAtlas {
       frames: frames,
     );
     if (previous == null || previous == next) return next;
-    final step = spanDeg / frames;
-    final b = (((bearingDeg + headingOffsetDeg) % spanDeg) + spanDeg) % spanDeg;
-    var d = (b / step - previous) % frames;
-    if (d < 0) d += frames;
-    if (d > frames / 2) d = frames - d;
-    return d < stickiness ? previous : next;
+    final exact = _yawInSpan(bearingDeg, headingOffsetDeg, spanDeg) / (spanDeg / frames);
+    var framesAway = (exact - previous) % frames;
+    if (framesAway < 0) framesAway += frames;
+    if (framesAway > frames / 2) framesAway = frames - framesAway;
+    return framesAway < stickiness ? previous : next;
   }
 
   static int frameIndex({
@@ -111,21 +105,21 @@ class TrainAtlas {
     required double spanDeg,
     required int frames,
   }) {
-    // Wrap into the atlas's span: for a 180-degree coach atlas, bearing 270
-    // shows the same frame as 90 (the coach looks identical end to end).
-    final b = (((bearingDeg + headingOffsetDeg) % spanDeg) + spanDeg) % spanDeg;
-    return (b / (spanDeg / frames)).round() % frames;
+    final yaw = _yawInSpan(bearingDeg, headingOffsetDeg, spanDeg);
+    return (yaw / (spanDeg / frames)).round() % frames;
   }
+
+  static double _yawInSpan(double bearingDeg, double headingOffsetDeg, double spanDeg) =>
+      (((bearingDeg + headingOffsetDeg) % spanDeg) + spanDeg) % spanDeg;
 
   double frameYaw(int frame) => frame * (spanDeg / frames) - headingOffsetDeg;
 
   ui.Rect rectFor(int frame) {
-    final f = frame % frames;
-    final c = f % cols;
-    final r = f ~/ cols;
+    final index = frame % frames;
+    final col = index % cols, row = index ~/ cols;
     return ui.Rect.fromLTWH(
-      (c * frameW).toDouble(),
-      (r * frameH).toDouble(),
+      (col * frameW).toDouble(),
+      (row * frameH).toDouble(),
       frameW.toDouble(),
       frameH.toDouble(),
     );

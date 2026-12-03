@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'package:train_tracking/src/ui/widgets/status_sheet.dart';
 
-/// Station name bubble drawn upright in screen space (on the tilted plane it would be squashed).
 class StationLabel extends StatelessWidget {
   final String name;
   const StationLabel(this.name, {super.key});
@@ -115,7 +114,6 @@ class FollowButton extends StatelessWidget {
   }
 }
 
-/// It marks where coach ক is in the rake (front or rear), not a station.
 class CoachPin extends StatelessWidget {
   final String letter;
   const CoachPin({super.key, required this.letter});
@@ -136,19 +134,23 @@ class CoachPin extends StatelessWidget {
             decoration: BoxDecoration(
               color: const Color(0xFF26302A),
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 1.5),
+              border: Border.all(color: Colors.white, width: 1.0),
               boxShadow: const [
                 BoxShadow(color: Color(0x55000000), blurRadius: 6, offset: Offset(0, 2)),
               ],
             ),
             alignment: Alignment.center,
-            child: Text(
-              letter,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 10.5,
-                height: 1.1,
-                fontWeight: FontWeight.w700,
+            // Bengali fonts reserve room above the matra for vowel signs: nudge to optical centre.
+            child: Transform.translate(
+              offset: const Offset(0, 1.4),
+              child: Text(
+                letter,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10.5,
+                  height: 1.1,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),

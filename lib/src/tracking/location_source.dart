@@ -6,9 +6,7 @@ import 'package:train_tracking/src/core/geo.dart';
 
 typedef Fix = ({LatLng pos, double? speedKmh, double? accuracyM, DateTime time, bool mocked});
 
-/// Where live fixes come from. Overridden with a fake in tests.
 abstract interface class LocationSource {
-  /// Asks for permission and checks location services: null when ready, otherwise why not.
   Future<String?> prepare();
 
   Stream<Fix> fixes();

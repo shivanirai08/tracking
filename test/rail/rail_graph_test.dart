@@ -9,9 +9,7 @@ import 'package:train_tracking/src/rail/rail_graph.dart';
 ///   A ---- B ---- C ---- E        line 1: A..E straight east
 ///                 |
 ///                 D               line 2: A..C then north to D
-///
-/// Line 3 re-draws the A..C trunk westwards, like the many overlapping Dhaka
-/// routes in the real data — the graph must dedupe it.
+/// Line 3 re-draws A..C westwards; the graph must dedupe it.
 RailNetwork _toy() {
   Station st(int id, String code, double lat, double lng) =>
       Station(id, code, code, code, LatLng(lat, lng));
@@ -104,7 +102,6 @@ void main() {
       final r = g.route(1, 4)!;
       final atC = r.stops[2].along;
       expect(r.bearingAround(atC - 5000), closeTo(90, 1));
-      // At the corner the chord cuts it: halfway between east and north.
       expect(r.bearingAround(atC, span: 1000), closeTo(45, 2));
     });
   });
@@ -112,22 +109,31 @@ void main() {
   group('RailGraph (bundled assets)', () {
     TestWidgetsFlutterBinding.ensureInitialized();
 
-    test('Dhaka -> Chattogram routes across the real network', () async {
-      final net = await RailNetwork.load();
-      final g = RailGraph.build(net);
-      expect(g.edges.length, greaterThan(300));
-      expect(g.edges.length, lessThan(600));
+    test('loadGraph rounds corners and keeps edges joined', () async {
+      final g = await RailGraph.loadGraph();
+      final r = g.route(g.stationByCode('N068')!.id, g.stationByCode('N055')!.id)!;
+      expect(r.length / 1000, inInclusiveRange(300, 340));
 
-      final dhaka = g.stationByCode('DA')!;
-      final ctg = g.stationByCode('CG')!;
-      final r = g.route(dhaka.id, ctg.id)!;
-      // ~321 km by rail (rail_lines_v1.json line 1 'km' field).
-      expect(r.length / 1000, inInclusiveRange(290, 360));
-      expect(r.origin.station.code, 'DA');
-      expect(r.destination.station.code, 'CG');
+      double turn(LatLng a, LatLng b, LatLng c) =>
+          angleDiffDeg(bearingDeg(a, b), bearingDeg(b, c)).abs();
+      var sharp = 0, corners = 0;
+      for (final e in g.edges) {
+        for (var i = 1; i + 1 < e.points.length; i++) {
+          if (haversineMeters(e.points[i - 1], e.points[i]) < 1) continue;
+          corners++;
+          if (turn(e.points[i - 1], e.points[i], e.points[i + 1]) > 5) sharp++;
+        }
+      }
+      expect(sharp / corners, lessThan(0.01));
 
-      final s = g.snap(const LatLng(24.0505, 90.9790))!;
-      expect(s.offsetMeters, lessThan(500));
+      for (final id in g.nodes.keys) {
+        final es = g.edgesAt(id);
+        if (es.length != 2) continue;
+        List<LatLng> into(GraphEdge e) => e.b == id ? e.points : e.points.reversed.toList();
+        final p = into(es[0]), q = into(es[1]);
+        expect(p.last.lat, q.last.lat);
+        expect(p.last.lng, q.last.lng);
+      }
     });
   });
 }
