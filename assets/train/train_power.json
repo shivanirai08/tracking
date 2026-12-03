@@ -1,1 +1,1 @@
-{"frames": 36, "cols": 8, "rows": 5, "frameW": 384, "frameH": 384, "degPerFrame": 5.0, "spanDeg": 180.0, "headingOffsetDeg": 0.0, "anchorX": 0.5, "anchorY": 0.4213, "pxPerUnit": 80.0, "carLength": 4.0, "carGap": 0.18}
+{"frames": 36, "cols": 8, "rows": 5, "frameW": 384, "frameH": 384, "degPerFrame": 5.0, "spanDeg": 180.0, "headingOffsetDeg": 0.0, "anchorX": 0.5, "anchorY": 0.4213, "pxPerUnit": 80.0, "vehicleLength": 4.0, "vehicleGap": 0.18}

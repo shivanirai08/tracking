@@ -17,10 +17,7 @@ extension FixRejectText on FixReject {
   };
 }
 
-/// Only accepted fixes become the reference for the next check, except that [reanchorAfter]
-/// consecutive "jumps" that agree with each other mean the reference was the outlier.
 class FixFilter {
-  /// Fastest believable train in km/h (BR tops out near 100; the margin absorbs GPS noise).
   final double maxKmh;
   final Duration maxAge;
   final int reanchorAfter;
@@ -41,7 +38,6 @@ class FixFilter {
     _jumps = 0;
   }
 
-  /// null = accept (and remember it); otherwise why it was dropped.
   FixReject? check(LatLng p, DateTime time, {bool mocked = false, DateTime? now}) {
     if (mocked) return FixReject.mock;
     if (!inBangladesh(p)) return FixReject.outsideBangladesh;
@@ -49,11 +45,14 @@ class FixFilter {
     final last = _last, lastTime = _lastTime;
     if (last != null && lastTime != null) {
       if (last.lat == p.lat && last.lng == p.lng) return FixReject.samePosition;
-      final dt = time.difference(lastTime).inMilliseconds / 1000.0;
-      final d = haversineMeters(last, p);
-      if (d > 150 && (dt <= 0 || d / dt * 3.6 > maxKmh)) {
-        final at = _jumpAt;
-        _jumps = at != null && haversineMeters(at, p) < 150 ? _jumps + 1 : 1;
+      final seconds = time.difference(lastTime).inMilliseconds / 1000.0;
+      final meters = haversineMeters(last, p);
+      final tooFast = seconds <= 0 || meters / seconds * 3.6 > maxKmh;
+      if (meters > 150 && tooFast) {
+        // The same far spot several times in a row is a real move: re-anchor there.
+        final lastJump = _jumpAt;
+        final sameJump = lastJump != null && haversineMeters(lastJump, p) < 150;
+        _jumps = sameJump ? _jumps + 1 : 1;
         _jumpAt = p;
         if (_jumps < reanchorAfter) return FixReject.jumpedTooFar;
       }
@@ -66,8 +65,6 @@ class FixFilter {
   }
 }
 
-/// Speed must stay under [stopKmh] for [settle] to count as a stop (trains crawl through
-/// yards); a stop within [stationM] of a station is "at station".
 class DwellDetector {
   final double stopKmh;
   final Duration settle;
@@ -173,9 +170,8 @@ class MotionState {
   }
 }
 
-/// Demo speed profile (trapezoid): v(s) = min(vMax, √(2·a·s_from_halt), √(2·b·s_to_halt)).
 class TimetableCurve {
-  final List<double> halts; // along-route metres, ascending
+  final List<double> halts;
   final double vMaxKmh;
   final double accel; // m/s²
   final double brake; // m/s²
@@ -188,14 +184,14 @@ class TimetableCurve {
     this.dwell = const Duration(seconds: 20),
   });
 
-  /// Halts = origin, junction stops (graph degree ≥ 3) and destination.
-  factory TimetableCurve.forRoute(RailRoute r, RailGraph g, {double vMaxKmh = 72}) {
-    final halts = <double>[
-      for (var i = 0; i < r.stops.length; i++)
-        if (i == 0 || i == r.stops.length - 1 || g.degree(r.stops[i].station.id) >= 3)
-          r.stops[i].along,
-    ];
-    return TimetableCurve(halts, vMaxKmh: vMaxKmh);
+  /// Halts at both ends and at junctions (graph degree ≥ 3).
+  factory TimetableCurve.forRoute(RailRoute route, RailGraph graph, {double vMaxKmh = 72}) {
+    final stops = route.stops;
+    bool isHalt(int i) => i == 0 || i == stops.length - 1 || graph.degree(stops[i].station.id) >= 3;
+    return TimetableCurve([
+      for (var i = 0; i < stops.length; i++)
+        if (isHalt(i)) stops[i].along,
+    ], vMaxKmh: vMaxKmh);
   }
 
   int nextHaltIndex(double along) {
@@ -205,30 +201,27 @@ class TimetableCurve {
     return halts.length;
   }
 
-  /// Target speed (km/h) at [along].
   double speedAt(double along) {
     final i = nextHaltIndex(along);
-    final prev = i == 0 ? 0.0 : halts[i - 1];
-    final next = i < halts.length ? halts[i] : double.infinity;
-    final vMax = vMaxKmh / 3.6;
-    final fromHalt = math.max(0.0, along - prev);
-    final toHalt = math.max(0.0, next - along);
-    // Floor of 2 m/s out of a halt so the train actually starts moving.
-    final up = math.max(2.0, math.sqrt(2 * accel * fromHalt));
-    final down = math.sqrt(2 * brake * toHalt);
-    return math.min(vMax, math.min(up, down)) * 3.6;
+    final prevHalt = i == 0 ? 0.0 : halts[i - 1];
+    final nextHalt = i < halts.length ? halts[i] : double.infinity;
+    final fromHalt = math.max(0.0, along - prevHalt);
+    final toHalt = math.max(0.0, nextHalt - along);
+    // v² = 2·a·d, in m/s; at least 2 m/s out of a halt so the train gets going.
+    final accelLimit = math.max(2.0, math.sqrt(2 * accel * fromHalt));
+    final brakeLimit = math.sqrt(2 * brake * toHalt);
+    return math.min(vMaxKmh / 3.6, math.min(accelLimit, brakeLimit)) * 3.6;
   }
 
   double secondsBetween(double from, double to, {double step = 25}) {
     if (to <= from) return 0;
-    var t = 0.0;
-    for (var a = from; a < to; a += step) {
-      final ds = math.min(step, to - a);
-      t += ds / math.max(0.5, speedAt(a + ds / 2) / 3.6);
+    var seconds = 0.0;
+    for (var along = from; along < to; along += step) {
+      final piece = math.min(step, to - along);
+      final speedMs = math.max(0.5, speedAt(along + piece / 2) / 3.6);
+      seconds += piece / speedMs;
     }
-    for (final h in halts) {
-      if (h > from + 0.5 && h < to - 0.5) t += dwell.inSeconds;
-    }
-    return t;
+    final haltsBetween = halts.where((h) => h > from + 0.5 && h < to - 0.5).length;
+    return seconds + haltsBetween * dwell.inSeconds;
   }
 }

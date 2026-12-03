@@ -9,6 +9,7 @@ import 'package:train_tracking/src/rail/rail_network.dart';
 import 'package:train_tracking/src/tracking/location_source.dart';
 import 'package:train_tracking/src/tracking/tracking_notifier.dart';
 import 'package:train_tracking/src/tracking/tracking_state.dart';
+import 'package:train_tracking/src/train/consist.dart';
 import 'package:train_tracking/src/train/train_motion.dart';
 
 // A straight line due east near Dhaka (0.05 deg ≈ 5.1 km): DA -- MID -- CG.
@@ -101,7 +102,7 @@ void main() {
     expect(state().speedFactor, TrackingNotifier.maxSpeedFactor);
     n.setDrive(Drive.gps);
     n.setDrive(Drive.demo);
-    expect(state().curve!.vMaxKmh, 72 * TrackingNotifier.maxSpeedFactor); // kept across switches
+    expect(state().curve!.vMaxKmh, 72 * TrackingNotifier.maxSpeedFactor);
   });
 
   test('coach ক can be moved to the rear and back', () async {
@@ -110,12 +111,26 @@ void main() {
     final epoch = state().layoutEpoch;
     n.setCoachKAtFront(false);
     expect(state().consist.kAtFront, isFalse);
-    expect(state().consist.cars.last.letter, 'ক');
+    expect(state().consist.vehicles.last.letter, 'ক');
     expect(state().layoutEpoch, epoch + 1);
-    n.setCoachKAtFront(false); // no-op
+    n.setCoachKAtFront(false);
     expect(state().layoutEpoch, epoch + 1);
     n.setCoachKAtFront(true);
-    expect(state().consist.cars[1].letter, 'ক');
+    expect(state().consist.vehicles[1].letter, 'ক');
+  });
+
+  test('coach gap is clamped and survives flipping ক', () async {
+    final n = await start();
+    expect(state().consist.gapUnits, Consist.defaultGapUnits);
+    n.setGapUnits(0.8);
+    expect(state().consist.gapUnits, 0.8);
+    n.setGapUnits(99);
+    expect(state().consist.gapUnits, Consist.maxGapUnits);
+    n.setGapUnits(-1);
+    expect(state().consist.gapUnits, Consist.minGapUnits);
+    n.setGapUnits(0.5);
+    n.setCoachKAtFront(false);
+    expect(state().consist.gapUnits, 0.5);
   });
 
   test('GPS mode shows no train until the first fix', () async {
@@ -144,7 +159,7 @@ void main() {
     expect(s.route, isNotNull);
     expect(s.status, 'GPS');
     expect(s.fixSeq, 1);
-    expect(s.trainPos!.lat, closeTo(23.8, 1e-4)); // on the line, not 33 m off it
+    expect(s.trainPos!.lat, closeTo(23.8, 1e-4));
 
     now = now.add(const Duration(seconds: 20));
     gps.send(const LatLng(23.8, 90.445), now); // ~510 m east in 20 s, no reported speed
@@ -152,7 +167,7 @@ void main() {
     s = state();
     expect(s.speedKmh, closeTo(92, 3));
     expect(s.motion.kind, isNot(MotionKind.unknown));
-    expect(s.route!.bearingAround(s.along), closeTo(90, 2)); // route now runs eastward
+    expect(s.route!.bearingAround(s.along), closeTo(90, 2));
   });
 
   test('the same fix repeated at rest becomes a stop at the station', () async {
@@ -179,7 +194,7 @@ void main() {
   test('switching source drops a GPS start still waiting on permission', () async {
     final n = await start();
     n.setDrive(Drive.gps);
-    n.setDrive(Drive.demo); // before prepare() resolves
+    n.setDrive(Drive.demo);
     await pumpEventQueue();
     gps.send(const LatLng(23.8, 90.44), now);
     await pumpEventQueue();

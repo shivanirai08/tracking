@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Bake per-car sprite flipbooks (one per car type) for the train consist.
+Bake per-vehicle sprite flipbooks (one per vehicle type) for the train consist.
 
-Each car on screen picks the frame for the rail bearing under its own
+Each vehicle on screen picks the frame for the rail bearing under its own
 position, so the train bends round curves. Coaches look the same from both
 ends and need 180 deg of yaw; the locomotive needs 360.
 
@@ -12,7 +12,7 @@ The camera tilt must match TiltView.tiltRad in lib/src/map/tilt_view.dart:
     screen up    = y*cos(t) + z*sin(t)
     depth        = -y*sin(t) + z*cos(t)
 
-Frame i = heading i * degPerFrame clockwise from north. The car's ground
+Frame i = heading i * degPerFrame clockwise from north. The vehicle's ground
 centre sits at the frame centre at a fixed pxPerUnit.
 
 Run:  python3 tools/gen_consist_atlas.py [out_dir]   (numpy + pillow)
@@ -32,16 +32,15 @@ SS = 4                      # supersampling
 COLS = 8                    # keeps the 72-frame loco atlas under 4096 px a side
 PX_PER_UNIT = 80.0          # output px per model unit (ground scale)
 
-CAR_LEN = 4.0               # model units; spacing in the app = CAR_LEN + GAP
+VEHICLE_LEN = 4.0               # model units; spacing in the app = VEHICLE_LEN + GAP
 GAP = 0.18
-CAR_W = 0.82
+VEHICLE_W = 0.82
 LIGHT = np.array([-0.45, -0.55, 0.70])
 LIGHT /= np.linalg.norm(LIGHT)
 VIEW = np.array([0.0, -math.sin(TILT), math.cos(TILT)])
 HALF = (LIGHT + VIEW) / np.linalg.norm(LIGHT + VIEW)
 AMBIENT = 0.55
 
-# Bangladesh Railway-ish palette
 BLUE = (38, 84, 196)
 BLUE_DARK = (24, 50, 128)
 BLUE_LIGHT = (92, 140, 230)
@@ -61,16 +60,17 @@ LAMP = (255, 246, 210)
 
 class Mesh:
     def __init__(self):
-        # (n x 3 verts, normal, rgb, layer, outlined)
         self.faces = []
 
-    def poly(self, pts, normal, rgb, layer=0, outlined=True):
-        self.faces.append((np.array(pts, float), np.array(normal, float), rgb, layer, outlined))
+    def poly(self, pts, normal, rgb, layer=0, outlined=True, alpha=1.0):
+        self.faces.append((np.array(pts, float), np.array(normal, float), rgb, layer, outlined, alpha))
 
-    def box(self, x0, x1, y0, y1, z0, z1, rgb, top=None, ends=None, skip=(), layer=0):
-        self.extrude(x0, x1, [(y0, z0), (y0, z1), (y1, z1), (y1, z0)], rgb, top, ends, skip, layer=layer)
+    def box(self, x0, x1, y0, y1, z0, z1, rgb, top=None, ends=None, skip=(), layer=0, top_alpha=1.0):
+        self.extrude(x0, x1, [(y0, z0), (y0, z1), (y1, z1), (y1, z0)], rgb, top, ends, skip,
+                     layer=layer, top_alpha=top_alpha)
 
-    def extrude(self, x0, x1, profile, rgb, top=None, ends=None, skip=(), smooth=False, layer=0):
+    def extrude(self, x0, x1, profile, rgb, top=None, ends=None, skip=(), smooth=False, layer=0,
+                top_alpha=1.0):
         """Sweeps a cross-section (y, z points, clockwise seen from +x, bottom edge open) along x.
 
         Faces whose normal points mostly up take [top]; [smooth] drops the outline between
@@ -86,7 +86,7 @@ class Mesh:
             if ('top' if up else 'side') in skip:
                 continue
             self.poly([(x0, ya, za), (x1, ya, za), (x1, yb, zb), (x0, yb, zb)], n,
-                      top if up else rgb, layer, not (smooth and up))
+                      top if up else rgb, layer, not (smooth and up), top_alpha if up else 1.0)
         if 'east' not in skip:
             self.poly([(x1, y, z) for y, z in reversed(profile)], (1, 0, 0), ends, layer)
         if 'west' not in skip:
@@ -94,7 +94,7 @@ class Mesh:
 
     def side(self, x0, x1, z0, z1, rgb, layer=1, inset=0.0):
         """Decal on both long sides, slightly proud of the body."""
-        hw = CAR_W / 2 - inset + 0.004
+        hw = VEHICLE_W / 2 - inset + 0.004
         self.poly([(x0, -hw, z0), (x1, -hw, z0), (x1, -hw, z1), (x0, -hw, z1)], (0, -1, 0), rgb, layer, False)
         self.poly([(x1, hw, z0), (x0, hw, z0), (x0, hw, z1), (x1, hw, z1)], (0, 1, 0), rgb, layer, False)
 
@@ -129,11 +129,12 @@ def chamfer(hw, z_bottom, z_top, c):
 
 
 def running_gear(m, half, under=True):
-    hw = CAR_W / 2 - 0.07
+    hw = VEHICLE_W / 2 - 0.07
     if under:
         m.box(-half + 0.25, half - 0.25, -hw + 0.03, hw - 0.03, 0.10, 0.18, UNDER, skip=('top',))
     for cx in (-half + 0.7, half - 0.7):
-        m.box(cx - 0.45, cx + 0.45, -hw, hw, 0.03, 0.17, BOGIE)
+        # Its top face sorts over the body side near the vehicle ends; drawn half-transparent on purpose.
+        m.box(cx - 0.45, cx + 0.45, -hw, hw, 0.03, 0.17, BOGIE, top_alpha=0.15)
         for wx in (cx - 0.25, cx + 0.25):
             for s, axis in ((-1, 'y-'), (1, 'y+')):
                 m.disc((wx, s * (hw + 0.004), 0.095), axis, 0.085, WHEEL)
@@ -142,7 +143,7 @@ def running_gear(m, half, under=True):
 
 def coach():
     m = Mesh()
-    h, hw = CAR_LEN / 2, CAR_W / 2
+    h, hw = VEHICLE_LEN / 2, VEHICLE_W / 2
     running_gear(m, h)
     z_low, z_mid, z_eave, z_crown = 0.18, 0.50, 0.84, 0.98
     m.box(-h, h, -hw, hw, z_low, z_mid, GREEN, ends=GREEN_DARK, skip=('top',))
@@ -165,9 +166,9 @@ def coach():
     return m
 
 
-def power_car():
+def power_vehicle():
     m = Mesh()
-    h, hw = CAR_LEN / 2, CAR_W / 2
+    h, hw = VEHICLE_LEN / 2, VEHICLE_W / 2
     running_gear(m, h)
     m.extrude(-h, h, arch(hw, 0.84, 0.97, 0.18), GREEN, top=(76, 126, 90), ends=GREEN_DARK, smooth=True)
     m.side(-h, h, 0.465, 0.52, RED)
@@ -188,7 +189,7 @@ def power_car():
 def loco():
     """Asymmetric: cab + nose at +x (the direction of travel)."""
     m = Mesh()
-    h, hw = CAR_LEN / 2 - 0.15, CAR_W / 2
+    h, hw = VEHICLE_LEN / 2 - 0.15, VEHICLE_W / 2
     w = hw - 0.05
     running_gear(m, h)
     m.extrude(-h, h - 1.0, chamfer(w, 0.18, 0.88, 0.09), BLUE, top=BLUE_DARK, ends=BLUE_DARK)       # hood
@@ -226,6 +227,25 @@ def shade(rgb, n):
     return tuple(int(min(255, ch * lum + 255 * spec)) for ch in rgb)
 
 
+def draw_translucent(img, poly, col, outlined, edge, alpha):
+    pad = edge + 1
+    x0 = max(0, int(min(x for x, _ in poly)) - pad)
+    y0 = max(0, int(min(y for _, y in poly)) - pad)
+    x1 = min(img.width, int(max(x for x, _ in poly)) + pad + 1)
+    y1 = min(img.height, int(max(y for _, y in poly)) + pad + 1)
+    if x1 <= x0 or y1 <= y0:
+        return
+    patch = Image.new('RGBA', (x1 - x0, y1 - y0), (0, 0, 0, 0))
+    local = [(x - x0, y - y0) for x, y in poly]
+    pd = ImageDraw.Draw(patch)
+    pd.polygon(local, fill=col + (255,))
+    if outlined:
+        dark = tuple(int(ch * 0.62) for ch in col)
+        pd.line(local + [local[0]], fill=dark + (255,), width=edge, joint='curve')
+    patch.putalpha(patch.getchannel('A').point(lambda v: round(v * alpha)))
+    img.alpha_composite(patch, (x0, y0))
+
+
 def render(mesh, frames, span, out):
     t = TILT
     ct, st = math.cos(t), math.sin(t)
@@ -244,10 +264,9 @@ def render(mesh, frames, span, out):
         cp, sp = math.cos(phi), math.sin(phi)
         R = np.array([[cp, -sp, 0], [sp, cp, 0], [0, 0, 1]])
 
-        # Soft ground shadow, offset away from the light in screen space.
         shadow = Image.new('L', (big, big), 0)
-        foot = np.array([[-CAR_LEN / 2, -CAR_W / 2 - 0.08, 0], [CAR_LEN / 2, -CAR_W / 2 - 0.08, 0],
-                         [CAR_LEN / 2, CAR_W / 2 + 0.08, 0], [-CAR_LEN / 2, CAR_W / 2 + 0.08, 0]]) @ R.T
+        foot = np.array([[-VEHICLE_LEN / 2, -VEHICLE_W / 2 - 0.08, 0], [VEHICLE_LEN / 2, -VEHICLE_W / 2 - 0.08, 0],
+                         [VEHICLE_LEN / 2, VEHICLE_W / 2 + 0.08, 0], [-VEHICLE_LEN / 2, VEHICLE_W / 2 + 0.08, 0]]) @ R.T
         ImageDraw.Draw(shadow).polygon(
             [(c + p[0] * k + 0.22 * k, c - p[1] * ct * k + 0.10 * k) for p in foot], fill=80)
         shadow = shadow.filter(ImageFilter.GaussianBlur(0.09 * k))
@@ -256,22 +275,22 @@ def render(mesh, frames, span, out):
         d = ImageDraw.Draw(img)
 
         drawn = []
-        for pts, n, rgb, layer, outlined in mesh.faces:
+        for pts, n, rgb, layer, outlined, alpha in mesh.faces:
             w = pts @ R.T
             nw = R @ n
             if -nw[1] * st + nw[2] * ct <= 1e-6:      # back-face cull
                 continue
             depth = (-w[:, 1] * st + w[:, 2] * ct).mean()
-            drawn.append((depth, layer, w, nw, rgb, outlined))
-        # Painter's order: body faces far-to-near, then decals (windows,
-        # stripes) by layer. Decals lie on a visible face's plane, so drawing
-        # them last is correct for these convex car bodies; sorting them by
-        # depth instead would bury them under the face they decorate.
+            drawn.append((depth, layer, w, nw, rgb, outlined, alpha))
+        # Body faces far-to-near, then decals by layer (sorting decals by depth buries them).
         drawn.sort(key=lambda q: (q[1] > 0, q[1], q[0]))
         edge = max(1, round(SS * 0.9))
-        for depth, layer, w, nw, rgb, outlined in drawn:
+        for depth, layer, w, nw, rgb, outlined, alpha in drawn:
             col = shade(rgb, nw)
             poly = [to_px(p) for p in w]
+            if alpha < 1:
+                draw_translucent(img, poly, col, outlined, edge, alpha)
+                continue
             d.polygon(poly, fill=col + (255,))
             if outlined:
                 dark = tuple(int(ch * 0.62) for ch in col)
@@ -287,13 +306,11 @@ def render(mesh, frames, span, out):
         'degPerFrame': span / frames,
         'spanDeg': span,
         'headingOffsetDeg': 0.0,
-        # Anchor at mid body height, not at the ground point: in the tilted
-        # view the body rises up the screen, so a ground anchor leaves the
-        # car sitting on the far half of its track (it looks lifted off it).
+        # Anchor at mid body height: a ground anchor makes the tilted vehicle look lifted off the track.
         'anchorX': 0.5, 'anchorY': round(0.5 - 0.5 * 0.95 * st * PX_PER_UNIT / FRAME, 4),
         'pxPerUnit': PX_PER_UNIT,
-        'carLength': CAR_LEN,
-        'carGap': GAP,
+        'vehicleLength': VEHICLE_LEN,
+        'vehicleGap': GAP,
     }
     with open(out + '.json', 'w') as fp:
         json.dump(meta, fp)
@@ -304,5 +321,5 @@ if __name__ == '__main__':
     out_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
         os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'train')
     render(loco(), 72, 360.0, os.path.join(out_dir, 'train_loco'))
-    render(power_car(), 36, 180.0, os.path.join(out_dir, 'train_power'))
+    render(power_vehicle(), 36, 180.0, os.path.join(out_dir, 'train_power'))
     render(coach(), 36, 180.0, os.path.join(out_dir, 'train_coach'))

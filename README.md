@@ -1,27 +1,62 @@
-# train_tracking
+# Live Train Tracking
 
-Demo app: live-tracks a Bangladesh Railway train on a tilted satellite map, with
-a multi-car "3D" train drawn from pre-rendered sprite flipbooks. No backend, no
+A Flutter demo that live-tracks a Bangladesh Railway train on a tilted satellite map. The train is
+drawn in "3D" from pre-rendered sprite flipbooks and follows the real rail network. No backend, no
 uploads, no Google Maps API key.
 
-## Project structure
+<!-- Demo video: drag the .mp4 into GitHub's README editor and paste the generated link here. -->
+
+## Key Features
+
+* **3D train on a tilted map:** every vehicle picks the sprite frame for the rail bearing under it,
+  so the train bends round curves.
+* **Real rail network:** a graph of Bangladesh's stations, junctions and track with smoothed corners
+  and shortest-path routing.
+* **Demo and live GPS:** a Dhaka → Chattogram simulation on a timetable speed curve, or the phone's
+  GPS snapped to the track with outlier filtering.
+* **Map controls:** satellite or street basemap, 2D/3D, pinch zoom, rotate, compass and a follow
+  camera.
+* **Live tuning:** demo speed, coach ক position, coach gap, station names and the coach pin, from
+  the settings panel.
+
+## How to Run
+
+1. **Flutter SDK** with Dart `^3.13.7`.
+2. **Run:** `flutter pub get` then `flutter run`.
+3. **Live GPS:** allow location access and pick *Live GPS* in Settings.
+
+## Tech Stack
+
+* **[Flutter](https://flutter.dev):** UI and custom painting of the track and train.
+* **[flutter_map](https://pub.dev/packages/flutter_map):** map tiles from Esri World Imagery and
+  OpenStreetMap.
+* **[flutter_riverpod](https://pub.dev/packages/flutter_riverpod):** tracking state.
+* **[geolocator](https://pub.dev/packages/geolocator)** and
+  **[permission_handler](https://pub.dev/packages/permission_handler):** live GPS.
+* **[wakelock_plus](https://pub.dev/packages/wakelock_plus):** keeps the screen on while tracking.
+
+## Project Structure
 
 ```
-lib/
-  main.dart
-  src/
-    core/         geo maths (distance, bearing, snapping, corner rounding), polyline decoding
-    rail/         rail network loader and station-to-station graph (routing, snapping)
-    train/        consist layout, sprite atlas, sprite painter, motion filter and timetable curve
-    map/          tilt camera, track bed layer + styles (ballast, sleepers, rails), gestures
-    tracking/     Riverpod state: TrackingNotifier (demo + GPS pipeline), location source
-    ui/
-      screens/    live_map_screen.dart, the only screen (camera, gestures, drawing)
-      widgets/    map controls, status sheet, overlays (station label, chips, pins)
+lib/src/
+  core/       # geo maths: distance, bearing, snapping, corner rounding
+  rail/       # rail graph loader, routing and snapping
+  train/      # consist layout, sprite atlas and painter, motion filter
+  map/        # tilt camera, track bed layer, gestures
+  tracking/   # Riverpod state: demo and GPS pipeline
+  ui/         # live map screen and widgets
 assets/
-  geo/            stations and rail lines (JSON)
-  train/          sprite flipbooks (PNG + JSON)
-tools/            gen_consist_atlas.py, bakes the train sprites
-test/             mirrors lib/src (core, rail, train, map, tracking)
-docs/             REVERSE_ENGINEERING.md, screenshots/
+  geo/        # rail_graph_v1.json
+  train/      # sprite flipbooks (PNG + JSON)
+tools/        # data and sprite bake scripts
+test/         # mirrors lib/src
 ```
+
+## Tools
+
+* **Rail graph:** `python3 -I tools/build_rail_graph.py <nodes.json> <edges.json> [assets/geo/rail_graph_v1.json]`
+* **Train sprites:** `python3 tools/gen_consist_atlas.py [out_dir]`, needs `numpy` and `pillow`.
+
+## Support & Contributions
+
+Found a bug or have an idea? **Open an issue** or send a **pull request**.

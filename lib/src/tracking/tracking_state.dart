@@ -7,13 +7,12 @@ import 'package:train_tracking/src/train/train_motion.dart';
 
 enum Drive { demo, gps }
 
-/// One published snapshot of where the train is and what it is doing.
 class TrackingState {
-  final bool ready; // the rail graph is loaded
+  final bool ready;
   final Drive drive;
-  final int gen; // bumps on every source switch: the camera recentres
-  final int layoutEpoch; // bumps when car order or route direction flips: drop sprite frames
-  final int fixSeq; // bumps on every accepted live fix: the camera turns faster
+  final int gen;
+  final int layoutEpoch;
+  final int fixSeq;
   final String status;
 
   final RailRoute? route;
@@ -25,11 +24,11 @@ class TrackingState {
   final Consist consist;
   final MotionState motion;
 
-  final TimetableCurve? curve; // demo only
-  final double dwellLeft; // demo: seconds left at the current halt
-  final double speedFactor; // demo top speed multiplier
+  final TimetableCurve? curve;
+  final double dwellLeft;
+  final double speedFactor;
 
-  final DateTime? lastFixAt; // wall time of the last live fix
+  final DateTime? lastFixAt;
   final DateTime? posUpdatedAt;
   final String? rejectNote;
   final DateTime? rejectAt;
@@ -80,16 +79,15 @@ class TrackingState {
       rejectNote = null,
       rejectAt = null;
 
-  // Power car (coach ক) + 7 coaches behind the loco. kAtFront flips at each terminus.
   static const defaultConsist = Consist([
-    CarKind.power,
-    CarKind.coach,
-    CarKind.coach,
-    CarKind.coach,
-    CarKind.coach,
-    CarKind.coach,
-    CarKind.coach,
-    CarKind.coach,
+    VehicleKind.power,
+    VehicleKind.coach,
+    VehicleKind.coach,
+    VehicleKind.coach,
+    VehicleKind.coach,
+    VehicleKind.coach,
+    VehicleKind.coach,
+    VehicleKind.coach,
   ]);
 
   bool get live => drive == Drive.gps;
@@ -97,28 +95,29 @@ class TrackingState {
   RouteStop? get nextStop => route?.nextStop(along) ?? route?.destination;
 
   double get gapToNext {
-    final n = nextStop;
-    return n == null ? 0 : (n.along - along).abs();
+    final next = nextStop;
+    return next == null ? 0 : (next.along - along).abs();
   }
 
   double get progress {
-    final r = route;
-    return r == null || r.length == 0 ? 0 : along / r.length;
+    final route = this.route;
+    return route == null || route.length == 0 ? 0 : along / route.length;
   }
 
   String updatedAgo(DateTime now) {
     if (!live) return 'just now';
     if (lastFixAt == null) return '—';
-    final s = now.difference(lastFixAt!).inSeconds;
-    if (s < 2) return 'just now';
-    if (s < 60) return '${s}s ago';
-    return '${s ~/ 60}m ago';
+    final seconds = now.difference(lastFixAt!).inSeconds;
+    if (seconds < 2) return 'just now';
+    if (seconds < 60) return '${seconds}s ago';
+    return '${seconds ~/ 60}m ago';
   }
 
-  /// Seconds to cover [meters] ahead: the demo uses its speed curve, live mode the last speed.
   double? secondsAhead(double meters) {
-    final c = curve;
-    if (!live && c != null) return c.secondsBetween(along, along + meters) + math.max(0, dwellLeft);
+    final curve = this.curve;
+    if (!live && curve != null) {
+      return curve.secondsBetween(along, along + meters) + math.max(0, dwellLeft);
+    }
     if (speedKmh < 1) return null;
     return meters / (speedKmh / 3.6);
   }

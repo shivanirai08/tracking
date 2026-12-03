@@ -1,7 +1,10 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+
+import 'package:train_tracking/src/core/geo.dart';
+
+const _ink = Color(0xFF1D2125);
+const _buttonSize = 42.0;
 
 class BackPill extends StatelessWidget {
   final VoidCallback? onTap;
@@ -9,10 +12,10 @@ class BackPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _circle(
-      child: const Icon(Icons.arrow_back_ios_new_rounded, size: 19, color: Color(0xFF1D2125)),
+    return _roundButton(
+      child: const Icon(Icons.arrow_back_ios_new_rounded, size: 19, color: _ink),
       onTap: onTap,
-      size: 42,
+      size: _buttonSize,
     );
   }
 }
@@ -23,10 +26,10 @@ class SettingsPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _circle(
-      child: const Icon(Icons.tune_rounded, size: 21, color: Color(0xFF1D2125)),
+    return _roundButton(
+      child: const Icon(Icons.tune_rounded, size: 21, color: _ink),
       onTap: onTap,
-      size: 42,
+      size: _buttonSize,
     );
   }
 }
@@ -38,8 +41,8 @@ class MapControls extends StatelessWidget {
   final VoidCallback onZoomIn;
   final VoidCallback onZoomOut;
   final VoidCallback onToggleBasemap;
-  final double compassDeg; // where north points on screen, clockwise from up
-  final VoidCallback? onCompass; // null hides the compass
+  final double compassDeg;
+  final VoidCallback? onCompass;
 
   const MapControls({
     super.key,
@@ -59,43 +62,43 @@ class MapControls extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (onCompass != null) ...[
-          _circle(
-            size: 42,
+          _roundButton(
+            size: _buttonSize,
             onTap: onCompass,
             child: Transform.rotate(
-              angle: compassDeg * math.pi / 180,
+              angle: compassDeg.toRad,
               child: const CustomPaint(size: Size(16, 26), painter: _NeedlePainter()),
             ),
           ),
           const SizedBox(height: 10),
         ],
-        _circle(
-          size: 42,
+        _roundButton(
+          size: _buttonSize,
           onTap: onToggle3d,
           child: Text(
             is3d ? '2D' : '3D',
             style: GoogleFonts.plusJakartaSans(
               fontSize: 14,
               fontWeight: FontWeight.w700,
-              color: const Color(0xFF1D2125),
+              color: _ink,
             ),
           ),
         ),
         const SizedBox(height: 10),
-        _pillPair(),
+        _zoomButtons(),
         const SizedBox(height: 10),
         _basemapToggle(),
       ],
     );
   }
 
-  Widget _pillPair() => Container(
-    decoration: _pillDeco(),
+  Widget _zoomButtons() => Container(
+    decoration: _cardDecoration(),
     child: Column(
       children: [
-        _tap(onZoomIn, const Icon(Icons.add, size: 22, color: Color(0xFF1D2125))),
+        _zoomButton(onZoomIn, const Icon(Icons.add, size: 22, color: _ink)),
         const SizedBox(width: 30, child: Divider(height: 1, color: Color(0xFFE6E6E6))),
-        _tap(onZoomOut, const Icon(Icons.remove, size: 22, color: Color(0xFF1D2125))),
+        _zoomButton(onZoomOut, const Icon(Icons.remove, size: 22, color: _ink)),
       ],
     ),
   );
@@ -110,7 +113,7 @@ class MapControls extends StatelessWidget {
       width: 54,
       height: 54,
       padding: const EdgeInsets.all(1.5),
-      decoration: _pillDeco(radius: 14),
+      decoration: _cardDecoration(radius: 14),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12.5),
         child: Stack(
@@ -156,47 +159,52 @@ class MapControls extends StatelessWidget {
     ),
   );
 
-  Widget _tap(VoidCallback onTap, Widget child) => InkWell(
+  Widget _zoomButton(VoidCallback onTap, Widget child) => InkWell(
     onTap: onTap,
-    child: SizedBox(width: 42, height: 42, child: Center(child: child)),
+    child: SizedBox(
+      width: _buttonSize,
+      height: _buttonSize,
+      child: Center(child: child),
+    ),
   );
 }
 
-BoxDecoration _pillDeco({double radius = 28}) => BoxDecoration(
+BoxDecoration _cardDecoration({double radius = 28}) => BoxDecoration(
   color: Colors.white,
   borderRadius: BorderRadius.circular(radius),
   boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 3))],
 );
 
-Widget _circle({required Widget child, VoidCallback? onTap, double size = 52}) => GestureDetector(
-  onTap: onTap,
-  child: Container(
-    width: size,
-    height: size,
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      shape: BoxShape.circle,
-      boxShadow: [BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 3))],
-    ),
-    child: Center(child: child),
-  ),
-);
+Widget _roundButton({required Widget child, VoidCallback? onTap, double size = 52}) =>
+    GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: size,
+        height: size,
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+          boxShadow: [BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 3))],
+        ),
+        child: Center(child: child),
+      ),
+    );
 
 class _NeedlePainter extends CustomPainter {
   const _NeedlePainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height, c = Offset(w / 2, h / 2);
+    final w = size.width, h = size.height, center = Offset(w / 2, h / 2);
     final north = Path()
-      ..moveTo(c.dx, 0)
-      ..lineTo(w, c.dy)
-      ..lineTo(0, c.dy)
+      ..moveTo(center.dx, 0)
+      ..lineTo(w, center.dy)
+      ..lineTo(0, center.dy)
       ..close();
     final south = Path()
-      ..moveTo(c.dx, h)
-      ..lineTo(w, c.dy)
-      ..lineTo(0, c.dy)
+      ..moveTo(center.dx, h)
+      ..lineTo(w, center.dy)
+      ..lineTo(0, center.dy)
       ..close();
     canvas.drawPath(north, Paint()..color = const Color(0xFFE53935));
     canvas.drawPath(south, Paint()..color = const Color(0xFFB0B4B8));
@@ -228,9 +236,8 @@ class _MiniMapPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Preview shows the *other* basemap you'd switch to.
-    final bg = satellite ? const Color(0xFFEDEFE6) : const Color(0xFF3B4A2F);
-    canvas.drawRect(Offset.zero & size, Paint()..color = bg);
+    final background = satellite ? const Color(0xFFEDEFE6) : const Color(0xFF3B4A2F);
+    canvas.drawRect(Offset.zero & size, Paint()..color = background);
     if (satellite) {
       canvas.drawRect(
         Rect.fromLTWH(size.width * 0.62, 0, size.width * 0.38, size.height * 0.3),
