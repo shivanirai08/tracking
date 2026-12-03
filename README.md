@@ -4,7 +4,14 @@ A Flutter demo that live-tracks a Bangladesh Railway train on a tilted satellite
 drawn in "3D" from pre-rendered sprite flipbooks and follows the real rail network. No backend, no
 uploads, no Google Maps API key.
 
-<!-- Demo video: drag the .mp4 into GitHub's README editor and paste the generated link here. -->
+https://github.com/user-attachments/assets/b3f7a540-ebf0-4dcc-bbcf-43cc1d46e6c9
+
+## Download
+
+Get the Android APK from the
+[latest release](https://github.com/chayanforyou/live_train_tracking_flutter_demo/releases/latest)
+or download it directly:
+[train_tracking.apk](https://github.com/chayanforyou/live_train_tracking_flutter_demo/releases/latest/download/train_tracking.apk).
 
 ## Key Features
 
