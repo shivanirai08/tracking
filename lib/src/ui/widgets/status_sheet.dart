@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import 'package:train_tracking/src/ui/app_copy.dart';
-
 class StatusSheet extends StatelessWidget {
   final String state;
   final String updatedAgo;
@@ -15,10 +13,6 @@ class StatusSheet extends StatelessWidget {
   final String dest;
   final double progress;
   final int stops;
-  final String? serviceLabel;
-  final bool hindi;
-  final bool liveData;
-  final VoidCallback? onShowRoute;
 
   const StatusSheet({
     super.key,
@@ -33,10 +27,6 @@ class StatusSheet extends StatelessWidget {
     required this.dest,
     required this.progress,
     this.stops = 5,
-    this.serviceLabel,
-    this.hindi = false,
-    this.liveData = false,
-    this.onShowRoute,
   });
 
   static const green = Color(0xFF14773A);
@@ -75,7 +65,7 @@ class StatusSheet extends StatelessWidget {
         children: [
           Row(
             children: [
-              _LiveDot(live: liveData),
+              const _LiveDot(),
               const SizedBox(width: 9),
               Text(state, style: font(13.5)),
               const Spacer(),
@@ -85,7 +75,7 @@ class StatusSheet extends StatelessWidget {
                 TextSpan(
                   children: [
                     TextSpan(
-                      text: hindi ? 'अपडेट ' : 'Updated ',
+                      text: 'Updated ',
                       style: font(11.5, weight: FontWeight.w400, color: grey),
                     ),
                     TextSpan(
@@ -97,10 +87,6 @@ class StatusSheet extends StatelessWidget {
               ),
             ],
           ),
-          if (serviceLabel != null) ...[
-            const SizedBox(height: 9),
-            Text(serviceLabel!, maxLines: 1, overflow: TextOverflow.ellipsis, style: font(12, weight: FontWeight.w600, color: green)),
-          ],
           const SizedBox(height: 16),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -108,15 +94,15 @@ class StatusSheet extends StatelessWidget {
               Expanded(
                 flex: 40,
                 child: _labeled(
-                  AppCopy(hindi).etaHeading(liveData),
-                  Text(nextStation, maxLines: 1, style: font(17.5, weight: FontWeight.w400)),
+                  'NEXT',
                   detail: ' · $nextDistance · $nextEta',
+                  Text(nextStation, maxLines: 1, style: font(17.5, weight: FontWeight.w400)),
                 ),
               ),
               Expanded(
                 flex: 21,
                 child: _labeled(
-                  hindi ? 'गति' : 'SPEED',
+                  'SPEED',
                   Text.rich(
                     TextSpan(
                       children: [
@@ -136,7 +122,7 @@ class StatusSheet extends StatelessWidget {
               Expanded(
                 flex: 17,
                 child: _labeled(
-                  AppCopy(hindi).delayHeading(liveData),
+                  'DELAY',
                   Text(
                     delay,
                     maxLines: 1,
@@ -148,18 +134,6 @@ class StatusSheet extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           _ProgressRail(origin: origin, dest: dest, progress: progress, stops: stops),
-          if (onShowRoute != null) ...[
-            const SizedBox(height: 6),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: onShowRoute,
-                icon: const Icon(Icons.route_rounded, size: 16),
-                label: Text(hindi ? 'रूट और स्टेशन' : 'Route & stations'),
-                style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -195,20 +169,19 @@ class StatusSheet extends StatelessWidget {
 }
 
 class _LiveDot extends StatelessWidget {
-  final bool live;
-  const _LiveDot({required this.live});
+  const _LiveDot();
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: 14,
       height: 14,
-      decoration: BoxDecoration(color: live ? const Color(0xFFD5EBDC) : const Color(0xFFE7E9EA), shape: BoxShape.circle),
+      decoration: const BoxDecoration(color: Color(0xFFD5EBDC), shape: BoxShape.circle),
       alignment: Alignment.center,
       child: Container(
         width: 9,
         height: 9,
-        decoration: BoxDecoration(color: live ? StatusSheet.green : StatusSheet.grey, shape: BoxShape.circle),
+        decoration: const BoxDecoration(color: StatusSheet.green, shape: BoxShape.circle),
       ),
     );
   }

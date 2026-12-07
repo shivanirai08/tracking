@@ -17,7 +17,6 @@ import 'package:train_tracking/src/map/track_styles.dart';
 import 'package:train_tracking/src/rail/rail_graph.dart';
 import 'package:train_tracking/src/tracking/tracking_notifier.dart';
 import 'package:train_tracking/src/tracking/tracking_state.dart';
-import 'package:train_tracking/src/train/sample_train.dart';
 import 'package:train_tracking/src/train/consist.dart';
 import 'package:train_tracking/src/train/train_atlas.dart';
 import 'package:train_tracking/src/train/train_motion.dart';
@@ -26,7 +25,6 @@ import 'package:train_tracking/src/ui/widgets/map_controls.dart';
 import 'package:train_tracking/src/ui/widgets/map_overlays.dart';
 import 'package:train_tracking/src/ui/widgets/settings_panel.dart';
 import 'package:train_tracking/src/ui/widgets/status_sheet.dart';
-import 'package:train_tracking/src/ui/app_copy.dart';
 
 typedef MapAssets = ({Map<VehicleKind, TrainAtlas> atlases, ui.Image gravel});
 
@@ -44,9 +42,7 @@ final mapAssetsProvider = FutureProvider<MapAssets>((ref) async {
 typedef _Vehicles = ({List<VehicleSprite> sprites, Offset? pinAt, double pinRoof});
 
 class LiveMapScreen extends ConsumerStatefulWidget {
-  final SampleTrain? train;
-  final bool hindi;
-  const LiveMapScreen({super.key, this.train, this.hindi = false});
+  const LiveMapScreen({super.key});
   @override
   ConsumerState<LiveMapScreen> createState() => _LiveMapScreenState();
 }
@@ -58,7 +54,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
   static const _labelsUrl =
       'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
   static const _userAgent = 'io.github.chayanforyou.traintracking';
-  static const _fallbackCenter = LatLng(27.9, 77.65);
+  static const _fallbackCenter = LatLng(24.3, 91.3);
   static const _followZoom = 17.0;
   static const _camHeadingOffset = 25.0;
   static const _vehicleDpPerUnit = 20.0;
@@ -97,7 +93,6 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
 
   double get _bearing360 => approachAngle(0, _camBearing, 1);
   bool get _labelsUpright => _bearing360 <= 90 || _bearing360 >= 270;
-  AppCopy get _copy => AppCopy(widget.hindi);
   bool get _northUp => _bearing360 < 0.5 || _bearing360 > 359.5;
 
   double get _aimBearing =>
@@ -250,7 +245,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
     final loaded = assets.value;
     if (loaded == null || graph == null || !t.ready) {
       return _loadingScreen(
-        _copy.status(assets.hasError ? 'Could not load map data: ${assets.error}' : t.status),
+        assets.hasError ? 'Could not load map data: ${assets.error}' : t.status,
       );
     }
 
@@ -436,7 +431,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
       final ground = view.ground(stop.station.pos);
       if (view.pastHorizon(ground)) continue;
       final p = view.project(ground);
-      if (area.contains(p)) labels.add((p, _copy.station(stop.station.en)));
+      if (area.contains(p)) labels.add((p, stop.station.en));
     }
     return labels;
   }
@@ -444,11 +439,11 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
   Widget _chrome(TrackingState t) => SafeArea(
     child: Stack(
       children: [
-        Positioned(left: 15, top: 22, child: BackPill(hindi: widget.hindi, onTap: () => Navigator.of(context).maybePop())),
+        Positioned(left: 15, top: 22, child: BackPill(onTap: SystemNavigator.pop)),
         Positioned(
           right: 15,
           top: 22,
-          child: SettingsPill(hindi: widget.hindi, onTap: () => _scaffold.currentState?.openEndDrawer()),
+          child: SettingsPill(onTap: () => _scaffold.currentState?.openEndDrawer()),
         ),
         Positioned(left: 70, right: 70, top: 28, child: IgnorePointer(child: _statusChips(t))),
         Positioned(left: 15, right: 15, bottom: 10, child: _bottomPanel(t)),
@@ -538,16 +533,16 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
               _ => Icons.my_location_rounded,
             },
             text: t.motion.kind == MotionKind.offLine
-                ? '${_copy.awayFromTrack} · ${_copy.motionLabel(t.motion.kind)}'
-                : _copy.motionLabel(t.motion.kind),
+                ? 'Away from the track · ${t.motion.label}'
+                : t.motion.label,
           ),
         if (t.live && t.route == null && t.motion.kind == MotionKind.unknown)
-          InfoChip(icon: Icons.gps_not_fixed_rounded, text: _copy.waitingForGps),
-        if (showUpdated) InfoChip(icon: Icons.check_circle_rounded, text: _copy.positionUpdated),
+          InfoChip(icon: Icons.gps_not_fixed_rounded, text: t.status),
+        if (showUpdated) const InfoChip(icon: Icons.check_circle_rounded, text: 'Position updated'),
         if (showReject)
           InfoChip(
             icon: Icons.block_rounded,
-            text: '${_copy.ignored} · ${_copy.rejectedFix(t.rejectNote!)}',
+            text: 'Ignored · ${t.rejectNote!.replaceFirst('position ', '')}',
           ),
       ],
     );
@@ -575,94 +570,28 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
                   onToggleBasemap: () => setState(() => _satellite = !_satellite),
                   compassDeg: _northOnScreenDeg,
                   onCompass: !_following && !_flyingHome && !_northUp ? _faceNorth : null,
-                  hindi: widget.hindi,
                 ),
               ],
             ),
             if (!_following && !_flyingHome)
-              Positioned(bottom: 8, child: FollowButton(onTap: _follow, hindi: widget.hindi)),
+              Positioned(bottom: 8, child: FollowButton(onTap: _follow)),
           ],
         ),
         const SizedBox(height: 12),
         StatusSheet(
-          state: t.live ? _copy.motionLabel(t.motion.kind) : _copy.demoSimulation,
-          updatedAgo: _updatedAgo(t, DateTime.now()),
-          nextStation: next == null ? '—' : _copy.station(next.station.en),
-          nextDistance: '${_copy.distance} ${_km(gap)}',
-          nextEta: _sampleEta(t.secondsAhead(gap)),
+          state: t.motion.short,
+          updatedAgo: t.updatedAgo(DateTime.now()),
+          nextStation: next?.station.en ?? '—',
+          nextDistance: _km(gap),
+          nextEta: _eta(t.secondsAhead(gap)),
           speed: t.speedKmh.round().toString(),
-          delay: t.live
-              ? '—'
-              : widget.train == null ? _copy.sampleOnly : _copy.sampleDelayValue(widget.train!.delayMinutes),
-          origin: route == null ? '—' : _copy.station(route.origin.station.en),
-          dest: route == null ? '—' : _copy.station(route.destination.station.en),
+          delay: t.live ? '—' : '+1h 11m',
+          origin: route?.origin.station.en ?? '—',
+          dest: route?.destination.station.en ?? '—',
           progress: t.progress,
           stops: ((route?.stops.length ?? 0) - 2).clamp(1, 7),
-          serviceLabel: widget.train == null ? null : '${widget.train!.name} · ${widget.train!.number}',
-          hindi: widget.hindi,
-          liveData: t.live,
-          onShowRoute: route == null ? null : () => _showRouteDetails(t),
         ),
       ],
-    );
-  }
-
-  Future<void> _showRouteDetails(TrackingState t) async {
-    final route = t.route;
-    if (route == null) return;
-    final copy = _copy;
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.62,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(copy.routeStations, style: Theme.of(context).textTheme.titleLarge),
-                  const SizedBox(height: 4),
-                  Text('${copy.station(route.origin.station.en)} → ${copy.station(route.destination.station.en)}',
-                      style: Theme.of(context).textTheme.bodyMedium),
-                  const SizedBox(height: 8),
-                  Text(copy.routeDemoNote, style: Theme.of(context).textTheme.bodySmall),
-                  const SizedBox(height: 4),
-                  Text(copy.calculatedEtaNote(t.live), style: Theme.of(context).textTheme.bodySmall),
-                ]),
-              ),
-              const Divider(height: 1),
-              Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  itemCount: route.stops.length,
-                  itemBuilder: (context, index) {
-                    final stop = route.stops[index];
-                    final remaining = stop.along - t.along;
-                    final passed = remaining < -120;
-                    final current = remaining.abs() <= 120;
-                    final state = passed ? copy.passed : current ? copy.atStation : copy.upcoming;
-                    final eta = passed ? null : _eta(t.secondsAhead(math.max(0.0, remaining).toDouble()));
-                    final isEnd = index == 0 || index == route.stops.length - 1;
-                    return ListTile(
-                      leading: Icon(
-                        passed ? Icons.check_circle_rounded : current ? Icons.radio_button_checked_rounded : Icons.circle_outlined,
-                        color: passed || current ? StatusSheet.green : StatusSheet.grey,
-                      ),
-                      title: Text(copy.station(stop.station.en), style: TextStyle(fontWeight: isEnd ? FontWeight.w700 : FontWeight.w500)),
-                      subtitle: Text('$state${eta == null ? '' : ' · ${t.live ? copy.estimateEta : copy.sampleEta}: $eta'}'),
-                      trailing: Text('${(stop.along / 1000).toStringAsFixed(0)} km'),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -700,7 +629,6 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
       onStationNames: (v) => setState(() => _stationNames = v),
       coachPin: _coachPin,
       onCoachPin: (v) => setState(() => _coachPin = v),
-      hindi: widget.hindi,
     );
   }
 
@@ -713,22 +641,6 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
     final h = at.hour % 12 == 0 ? 12 : at.hour % 12;
     final m = at.minute.toString().padLeft(2, '0');
     return '$h:$m ${at.hour < 12 ? 'AM' : 'PM'}';
-  }
-
-  String _sampleEta(double? seconds) {
-    final eta = _eta(seconds);
-    return eta == '—' ? eta : '~$eta';
-  }
-
-  String _updatedAgo(TrackingState state, DateTime now) {
-    if (!widget.hindi) return state.updatedAgo(now);
-    if (!state.live) return 'अभी';
-    final last = state.lastFixAt;
-    if (last == null) return '—';
-    final seconds = now.difference(last).inSeconds;
-    if (seconds < 2) return 'अभी';
-    if (seconds < 60) return '$seconds सेकंड पहले';
-    return '${seconds ~/ 60} मिनट पहले';
   }
 }
 

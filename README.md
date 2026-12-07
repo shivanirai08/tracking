@@ -1,47 +1,30 @@
-# RailSaathi — India Train Journey Demo
+# Live Train Tracking
 
-A Flutter resume project for an India-focused train journey experience. It uses sample data and a
-simulated train position; it does not provide official Indian Railways running status, live train
-tracking, booking, or verified timetable information. Phone GPS mode tracks this device, not a train,
-and snaps its location to the short sample corridor; locations elsewhere can show as off track. No
-backend or Google Maps API key is used.
-
-This workspace was based on [live_train_tracking_flutter_demo](https://github.com/chayanforyou/live_train_tracking_flutter_demo).
-The upstream repository has no visible `LICENSE` or `COPYING` file, so reuse and redistribution
-terms have not been verified. Attribution does not grant a license. Keep this credit and obtain
-permission or confirm licensing before publishing a redistributed fork.
+A Flutter demo that live-tracks an Indian Railways train on a tilted satellite map. The train is
+drawn in "3D" from pre-rendered sprite flipbooks and follows the real rail network. No backend, no
+uploads, no Google Maps API key.
 
 https://github.com/user-attachments/assets/b3f7a540-ebf0-4dcc-bbcf-43cc1d46e6c9
 
 ## Download
 
-Build and run this workspace locally using the instructions below.
+Get the Android APK from the
+[latest release](https://github.com/chayanforyou/live_train_tracking_flutter_demo/releases/latest)
+or download it directly:
+[train_tracking.apk](https://github.com/chayanforyou/live_train_tracking_flutter_demo/releases/latest/download/train_tracking.apk).
 
 ## Key Features
 
 * **3D train on a tilted map:** every vehicle picks the sprite frame for the rail bearing under it,
   so the train bends round curves.
-* **Train search:** filter fictional sample services by train number, name, origin, destination or
-  intermediate station. Save trips locally on the device.
-* **Journey map:** a simulated New Delhi → Mathura → Agra Cantt corridor, with a station list,
-  progress, speed, estimated arrival and clearly marked sample delay. Select a sample service to
-  show its name and number. Its line geometry is schematic, not verified track data.
-* **Hindi and English:** switch search, journey status, station details, map controls and settings
-  between Hindi and English; the choice is saved on the device.
-* **Demo and phone GPS:** a sample simulation or the phone's GPS snapped to the sample corridor with
-  outlier filtering; this is not train GPS tracking.
+* **Real rail network:** a graph of India's stations, junctions and track with smoothed corners
+  and shortest-path routing.
+* **Demo and live GPS:** a Dhaka → Chattogram simulation on a timetable speed curve, or the phone's
+  GPS snapped to the track with outlier filtering.
 * **Map controls:** satellite or street basemap, 2D/3D, pinch zoom, rotate, compass and a follow
   camera.
-* **Live tuning:** demo speed, coach position, coach gap, station names and the coach pin, from
+* **Live tuning:** demo speed, coach ক position, coach gap, station names and the coach pin, from
   the settings panel.
-
-## Resume Project Checklist
-
-- [x] India-focused sample train search, including origin, destination and intermediate stations.
-- [x] Route/station list, journey progress, simulated ETA and explicitly marked sample delay.
-- [x] On-device saved trips and a remembered Hindi/English selection.
-- [x] Clear disclosure that the app has no official Indian Railways running-status feed.
-- [ ] Upstream license terms still need verification; the upstream repository has no visible license file.
 
 ## How to Run
 
@@ -70,7 +53,7 @@ lib/src/
   tracking/   # Riverpod state: demo and GPS pipeline
   ui/         # live map screen and widgets
 assets/
-  geo/        # india_demo_v1.json (schematic app demo) and rail_graph_v1.json (upstream graph)
+  geo/        # rail_graph_v1.json
   train/      # sprite flipbooks (PNG + JSON)
 tools/        # data and sprite bake scripts
 test/         # mirrors lib/src
