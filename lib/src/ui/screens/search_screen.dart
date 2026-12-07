@@ -107,7 +107,7 @@ class _SearchScreenState extends State<SearchScreen> {
         actions: [
           TextButton(onPressed: _toggleLanguage, child: Text(_hindi ? 'EN' : 'हिंदी')),
           IconButton(
-            tooltip: 'Saved trips',
+            tooltip: copy.savedTrips,
             onPressed: _showSavedTrips,
             icon: Icon(_savedNumbers.isEmpty ? Icons.bookmark_border_rounded : Icons.bookmark_rounded),
           ),

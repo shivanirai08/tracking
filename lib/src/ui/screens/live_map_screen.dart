@@ -250,7 +250,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
     final loaded = assets.value;
     if (loaded == null || graph == null || !t.ready) {
       return _loadingScreen(
-        assets.hasError ? 'Could not load map data: ${assets.error}' : t.status,
+        _copy.status(assets.hasError ? 'Could not load map data: ${assets.error}' : t.status),
       );
     }
 
@@ -547,7 +547,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
         if (showReject)
           InfoChip(
             icon: Icons.block_rounded,
-            text: '${_copy.ignored} · ${t.rejectNote!.replaceFirst('position ', '')}',
+            text: '${_copy.ignored} · ${_copy.rejectedFix(t.rejectNote!)}',
           ),
       ],
     );

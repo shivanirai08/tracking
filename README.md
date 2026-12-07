@@ -2,12 +2,14 @@
 
 A Flutter resume project for an India-focused train journey experience. It uses sample data and a
 simulated train position; it does not provide official Indian Railways running status, live train
-tracking, booking, or verified timetable information. Phone GPS mode tracks the device and snaps
-it to the bundled rail graph. No backend or Google Maps API key is used.
+tracking, booking, or verified timetable information. Phone GPS mode tracks this device, not a train,
+and snaps its location to the short sample corridor; locations elsewhere can show as off track. No
+backend or Google Maps API key is used.
 
 This workspace was based on [live_train_tracking_flutter_demo](https://github.com/chayanforyou/live_train_tracking_flutter_demo).
-No license file is present in the available checkout, so reuse and redistribution terms have not
-been verified. Keep this attribution and confirm the upstream license before publishing a fork.
+The upstream repository has no visible `LICENSE` or `COPYING` file, so reuse and redistribution
+terms have not been verified. Attribution does not grant a license. Keep this credit and obtain
+permission or confirm licensing before publishing a redistributed fork.
 
 https://github.com/user-attachments/assets/b3f7a540-ebf0-4dcc-bbcf-43cc1d46e6c9
 
@@ -26,8 +28,8 @@ Build and run this workspace locally using the instructions below.
   show its name and number. Its line geometry is schematic, not verified track data.
 * **Hindi and English:** switch search, journey status, station details, map controls and settings
   between Hindi and English; the choice is saved on the device.
-* **Demo and phone GPS:** a sample simulation, or the phone's
-  GPS snapped to the track with outlier filtering.
+* **Demo and phone GPS:** a sample simulation or the phone's GPS snapped to the sample corridor with
+  outlier filtering; this is not train GPS tracking.
 * **Map controls:** satellite or street basemap, 2D/3D, pinch zoom, rotate, compass and a follow
   camera.
 * **Live tuning:** demo speed, coach position, coach gap, station names and the coach pin, from
@@ -39,7 +41,7 @@ Build and run this workspace locally using the instructions below.
 - [x] Route/station list, journey progress, simulated ETA and explicitly marked sample delay.
 - [x] On-device saved trips and a remembered Hindi/English selection.
 - [x] Clear disclosure that the app has no official Indian Railways running-status feed.
-- [ ] Upstream license terms still need verification; no license file was present in this checkout.
+- [ ] Upstream license terms still need verification; the upstream repository has no visible license file.
 
 ## How to Run
 
@@ -68,7 +70,7 @@ lib/src/
   tracking/   # Riverpod state: demo and GPS pipeline
   ui/         # live map screen and widgets
 assets/
-  geo/        # india_demo_v1.json (schematic demo) and rail_graph_v1.json (upstream graph)
+  geo/        # india_demo_v1.json (schematic app demo) and rail_graph_v1.json (upstream graph)
   train/      # sprite flipbooks (PNG + JSON)
 tools/        # data and sprite bake scripts
 test/         # mirrors lib/src

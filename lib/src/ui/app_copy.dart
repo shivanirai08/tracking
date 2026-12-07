@@ -38,6 +38,28 @@ class AppCopy {
   String get positionUpdated => hindi ? 'लोकेशन अपडेट हुई' : 'Position updated';
   String get ignored => hindi ? 'अनदेखा किया' : 'Ignored';
   String get waitingForGps => hindi ? 'GPS की प्रतीक्षा…' : 'Waiting for GPS…';
+  String status(String value) {
+    if (!hindi) return value;
+    if (value == 'Loading…') return 'लोड हो रहा है…';
+    if (value == 'Waiting for GPS…') return waitingForGps;
+    if (value == 'Location permission denied') return 'लोकेशन अनुमति नहीं मिली';
+    if (value == 'Turn on location services') return 'लोकेशन सेवा चालू करें';
+    if (value.startsWith('Could not load map data:')) return 'मैप डेटा लोड नहीं हो सका: ${value.substring(value.indexOf(':') + 1).trim()}';
+    if (value.startsWith('GPS error:')) return 'GPS त्रुटि: ${value.substring(value.indexOf(':') + 1).trim()}';
+    return value;
+  }
+
+  String rejectedFix(String value) {
+    if (!hindi) return value;
+    return switch (value) {
+      'mock location detected' => 'नकली लोकेशन मिली',
+      'position outside India' => 'लोकेशन भारत के बाहर है',
+      'position was too old' => 'लोकेशन बहुत पुरानी थी',
+      'same position as the last one' => 'लोकेशन में बदलाव नहीं हुआ',
+      'position jumped too far' => 'लोकेशन में बहुत बड़ा बदलाव था',
+      _ => value,
+    };
+  }
   String get settings => hindi ? 'सेटिंग्स' : 'Settings';
   String get dataSource => hindi ? 'डेटा स्रोत' : 'DATA SOURCE';
   String get demoSimulation => hindi ? 'डेमो सिमुलेशन' : 'Demo simulation';
