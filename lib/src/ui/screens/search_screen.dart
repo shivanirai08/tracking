@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'package:train_tracking/src/tracking/saved_trips_store.dart';
 import 'package:train_tracking/src/train/sample_train.dart';
+import 'package:train_tracking/src/ui/app_copy.dart';
 import 'package:train_tracking/src/ui/screens/live_map_screen.dart';
 
 class SearchScreen extends StatefulWidget {
@@ -12,6 +14,75 @@ class SearchScreen extends StatefulWidget {
 
 class _SearchScreenState extends State<SearchScreen> {
   final _search = TextEditingController();
+  final _savedTrips = SavedTripsStore();
+  Set<String> _savedNumbers = <String>{};
+  bool _hindi = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSaved();
+    _loadLanguage();
+  }
+
+  Future<void> _loadSaved() async {
+    final saved = await _savedTrips.load();
+    if (mounted) setState(() => _savedNumbers = saved);
+  }
+
+  Future<void> _loadLanguage() async {
+    final hindi = await _savedTrips.loadHindi();
+    if (mounted) setState(() => _hindi = hindi);
+  }
+
+  Future<void> _toggleLanguage() async {
+    final next = !_hindi;
+    setState(() => _hindi = next);
+    await _savedTrips.saveHindi(next);
+  }
+
+  Future<void> _toggleSaved(SampleTrain train) async {
+    final updated = {..._savedNumbers};
+    if (!updated.add(train.number)) updated.remove(train.number);
+    await _savedTrips.save(updated);
+    if (mounted) setState(() => _savedNumbers = updated);
+  }
+
+  Future<void> _showSavedTrips() async {
+    final copy = AppCopy(_hindi);
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => StatefulBuilder(builder: (context, updateSheet) {
+        final saved = SampleTrain.all.where((train) => _savedNumbers.contains(train.number)).toList();
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(copy.savedTrips, style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 12),
+              if (saved.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 24), child: Text(copy.emptySaved)),
+              for (final train in saved)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(train.name),
+                  subtitle: Text('${copy.station(train.origin)} → ${copy.station(train.destination)} · ${train.number}'),
+                  trailing: IconButton(
+                    tooltip: copy.removeSaved,
+                    icon: const Icon(Icons.bookmark_remove_outlined),
+                    onPressed: () async {
+                      await _toggleSaved(train);
+                      updateSheet(() {});
+                    },
+                  ),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LiveMapScreen(train: train, hindi: _hindi))),
+                ),
+            ]),
+          ),
+        );
+      }),
+    );
+  }
 
   @override
   void dispose() {
@@ -21,39 +92,39 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final copy = AppCopy(_hindi);
     final query = _search.text.trim().toLowerCase();
     final trains = SampleTrain.all.where((train) {
-      final haystack = '${train.number} ${train.name} ${train.origin} ${train.destination}'.toLowerCase();
+      final haystack = '${train.number} ${train.name} ${train.origin} ${train.destination} ${train.via.join(' ')}'.toLowerCase();
       return haystack.contains(query);
     }).toList();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7F5),
       appBar: AppBar(
-        title: const Text('RailSaathi'),
+        title: Text(copy.appName),
         backgroundColor: const Color(0xFFF5F7F5),
         actions: [
+          TextButton(onPressed: _toggleLanguage, child: Text(_hindi ? 'EN' : 'हिंदी')),
           IconButton(
             tooltip: 'Saved trips',
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Saved trips are coming in the next build batch.')),
-            ),
-            icon: const Icon(Icons.bookmark_border_rounded),
+            onPressed: _showSavedTrips,
+            icon: Icon(_savedNumbers.isEmpty ? Icons.bookmark_border_rounded : Icons.bookmark_rounded),
           ),
         ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
         children: [
-          Text('Find a train', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
+          Text(copy.findTrain, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
-          Text('Search sample services by train or station.', style: Theme.of(context).textTheme.bodyMedium),
+          Text(copy.searchSubtitle, style: Theme.of(context).textTheme.bodyMedium),
           const SizedBox(height: 20),
           TextField(
             controller: _search,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              hintText: 'Train name, number or station',
+              hintText: copy.searchHint,
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: _search.text.isEmpty
                   ? null
@@ -67,18 +138,24 @@ class _SearchScreenState extends State<SearchScreen> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: const Color(0xFFFFF2D8), borderRadius: BorderRadius.circular(12)),
-            child: const Row(children: [
+            child: Row(children: [
               Icon(Icons.info_outline_rounded, size: 18),
               SizedBox(width: 8),
-              Expanded(child: Text('Demo only — train names, timings and running status are fictional sample data.')),
+              Expanded(child: Text(copy.disclaimer)),
             ]),
           ),
           const SizedBox(height: 18),
-          for (final train in trains) _TrainCard(train: train),
+          for (final train in trains)
+            _TrainCard(
+              train: train,
+              isSaved: _savedNumbers.contains(train.number),
+              onToggleSaved: () => _toggleSaved(train),
+              hindi: _hindi,
+            ),
           if (trains.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 36),
-              child: Center(child: Text('No sample trains match that search.')),
+              child: Center(child: Text(copy.noResults)),
             ),
         ],
       ),
@@ -88,7 +165,10 @@ class _SearchScreenState extends State<SearchScreen> {
 
 class _TrainCard extends StatelessWidget {
   final SampleTrain train;
-  const _TrainCard({required this.train});
+  final bool isSaved;
+  final VoidCallback onToggleSaved;
+  final bool hindi;
+  const _TrainCard({required this.train, required this.isSaved, required this.onToggleSaved, required this.hindi});
 
   @override
   Widget build(BuildContext context) => Card(
@@ -103,18 +183,31 @@ class _TrainCard extends StatelessWidget {
         ]),
         const SizedBox(height: 14),
         Row(children: [
-          Expanded(child: _StationTime(station: train.origin, time: train.departure)),
+          Expanded(child: _StationTime(station: AppCopy(hindi).station(train.origin), time: train.departure)),
           const Icon(Icons.arrow_forward_rounded, color: Color(0xFF14773A)),
-          Expanded(child: _StationTime(station: train.destination, time: train.arrival, alignEnd: true)),
+          Expanded(child: _StationTime(station: AppCopy(hindi).station(train.destination), time: train.arrival, alignEnd: true)),
         ]),
+        if (train.via.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            '${hindi ? 'मार्ग:' : 'Via:'} ${train.via.map(AppCopy(hindi).station).join(' · ')}',
+            style: const TextStyle(fontSize: 12, color: Color(0xFF526157)),
+          ),
+        ],
         const SizedBox(height: 12),
         Row(children: [
           const Icon(Icons.circle, size: 9, color: Color(0xFF14773A)),
           const SizedBox(width: 7),
-          Expanded(child: Text(train.status, style: const TextStyle(color: Color(0xFF526157)))),
+          Expanded(child: Text(train.number == 'RS 12002' ? AppCopy(hindi).lateSample : AppCopy(hindi).onTimeSample, style: const TextStyle(color: Color(0xFF526157)))),
+          IconButton(
+            tooltip: isSaved ? AppCopy(hindi).removeSaved : AppCopy(hindi).saveTrip,
+            visualDensity: VisualDensity.compact,
+            onPressed: onToggleSaved,
+            icon: Icon(isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded),
+          ),
           TextButton(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LiveMapScreen())),
-            child: const Text('View demo'),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LiveMapScreen(train: train, hindi: hindi))),
+            child: Text(AppCopy(hindi).viewDemo),
           ),
         ]),
       ]),

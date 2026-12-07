@@ -13,6 +13,8 @@ class StatusSheet extends StatelessWidget {
   final String dest;
   final double progress;
   final int stops;
+  final String? serviceLabel;
+  final bool hindi;
 
   const StatusSheet({
     super.key,
@@ -27,6 +29,8 @@ class StatusSheet extends StatelessWidget {
     required this.dest,
     required this.progress,
     this.stops = 5,
+    this.serviceLabel,
+    this.hindi = false,
   });
 
   static const green = Color(0xFF14773A);
@@ -75,7 +79,7 @@ class StatusSheet extends StatelessWidget {
                 TextSpan(
                   children: [
                     TextSpan(
-                      text: 'Updated ',
+                      text: hindi ? 'अपडेट ' : 'Updated ',
                       style: font(11.5, weight: FontWeight.w400, color: grey),
                     ),
                     TextSpan(
@@ -87,6 +91,10 @@ class StatusSheet extends StatelessWidget {
               ),
             ],
           ),
+          if (serviceLabel != null) ...[
+            const SizedBox(height: 9),
+            Text(serviceLabel!, maxLines: 1, overflow: TextOverflow.ellipsis, style: font(12, weight: FontWeight.w600, color: green)),
+          ],
           const SizedBox(height: 16),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -94,7 +102,7 @@ class StatusSheet extends StatelessWidget {
               Expanded(
                 flex: 40,
                 child: _labeled(
-                  'NEXT',
+                  hindi ? 'अगला' : 'NEXT',
                   detail: ' · $nextDistance · $nextEta',
                   Text(nextStation, maxLines: 1, style: font(17.5, weight: FontWeight.w400)),
                 ),
@@ -102,7 +110,7 @@ class StatusSheet extends StatelessWidget {
               Expanded(
                 flex: 21,
                 child: _labeled(
-                  'SPEED',
+                  hindi ? 'गति' : 'SPEED',
                   Text.rich(
                     TextSpan(
                       children: [
@@ -122,7 +130,7 @@ class StatusSheet extends StatelessWidget {
               Expanded(
                 flex: 17,
                 child: _labeled(
-                  'DELAY',
+                  hindi ? 'देरी' : 'DELAY',
                   Text(
                     delay,
                     maxLines: 1,

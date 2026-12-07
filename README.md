@@ -19,9 +19,13 @@ Build and run this workspace locally using the instructions below.
 
 * **3D train on a tilted map:** every vehicle picks the sprite frame for the rail bearing under it,
   so the train bends round curves.
-* **Train search:** filter fictional sample services by train number, name or station.
+* **Train search:** filter fictional sample services by train number, name, origin, destination or
+  intermediate station. Save trips locally on the device.
 * **Journey map:** a simulated New Delhi → Mathura → Agra Cantt corridor, with station stops,
-  progress, speed and a simulated ETA. Its line geometry is schematic, not verified track data.
+  progress, speed and a simulated ETA. Select a sample service to show its name and number. Its line
+  geometry is schematic, not verified track data.
+* **Hindi and English:** switch the search and journey status labels between Hindi and English; the
+  choice is saved on the device. Some map controls and settings remain English.
 * **Demo and phone GPS:** a sample simulation, or the phone's
   GPS snapped to the track with outlier filtering.
 * **Map controls:** satellite or street basemap, 2D/3D, pinch zoom, rotate, compass and a follow
@@ -56,7 +60,7 @@ lib/src/
   tracking/   # Riverpod state: demo and GPS pipeline
   ui/         # live map screen and widgets
 assets/
-  geo/        # rail_graph_v1.json
+  geo/        # india_demo_v1.json (schematic demo) and rail_graph_v1.json (upstream graph)
   train/      # sprite flipbooks (PNG + JSON)
 tools/        # data and sprite bake scripts
 test/         # mirrors lib/src

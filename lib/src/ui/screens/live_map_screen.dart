@@ -17,6 +17,7 @@ import 'package:train_tracking/src/map/track_styles.dart';
 import 'package:train_tracking/src/rail/rail_graph.dart';
 import 'package:train_tracking/src/tracking/tracking_notifier.dart';
 import 'package:train_tracking/src/tracking/tracking_state.dart';
+import 'package:train_tracking/src/train/sample_train.dart';
 import 'package:train_tracking/src/train/consist.dart';
 import 'package:train_tracking/src/train/train_atlas.dart';
 import 'package:train_tracking/src/train/train_motion.dart';
@@ -25,6 +26,7 @@ import 'package:train_tracking/src/ui/widgets/map_controls.dart';
 import 'package:train_tracking/src/ui/widgets/map_overlays.dart';
 import 'package:train_tracking/src/ui/widgets/settings_panel.dart';
 import 'package:train_tracking/src/ui/widgets/status_sheet.dart';
+import 'package:train_tracking/src/ui/app_copy.dart';
 
 typedef MapAssets = ({Map<VehicleKind, TrainAtlas> atlases, ui.Image gravel});
 
@@ -42,7 +44,9 @@ final mapAssetsProvider = FutureProvider<MapAssets>((ref) async {
 typedef _Vehicles = ({List<VehicleSprite> sprites, Offset? pinAt, double pinRoof});
 
 class LiveMapScreen extends ConsumerStatefulWidget {
-  const LiveMapScreen({super.key});
+  final SampleTrain? train;
+  final bool hindi;
+  const LiveMapScreen({super.key, this.train, this.hindi = false});
   @override
   ConsumerState<LiveMapScreen> createState() => _LiveMapScreenState();
 }
@@ -93,6 +97,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
 
   double get _bearing360 => approachAngle(0, _camBearing, 1);
   bool get _labelsUpright => _bearing360 <= 90 || _bearing360 >= 270;
+  AppCopy get _copy => AppCopy(widget.hindi);
   bool get _northUp => _bearing360 < 0.5 || _bearing360 > 359.5;
 
   double get _aimBearing =>
@@ -431,7 +436,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
       final ground = view.ground(stop.station.pos);
       if (view.pastHorizon(ground)) continue;
       final p = view.project(ground);
-      if (area.contains(p)) labels.add((p, stop.station.en));
+      if (area.contains(p)) labels.add((p, _copy.station(stop.station.en)));
     }
     return labels;
   }
@@ -581,15 +586,17 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
         StatusSheet(
           state: t.motion.short,
           updatedAgo: t.updatedAgo(DateTime.now()),
-          nextStation: next?.station.en ?? '—',
+          nextStation: next == null ? '—' : _copy.station(next.station.en),
           nextDistance: _km(gap),
           nextEta: _eta(t.secondsAhead(gap)),
           speed: t.speedKmh.round().toString(),
-          delay: t.live ? '—' : 'Sample',
-          origin: route?.origin.station.en ?? '—',
-          dest: route?.destination.station.en ?? '—',
+          delay: t.live ? '—' : _copy.sampleOnly,
+          origin: route == null ? '—' : _copy.station(route.origin.station.en),
+          dest: route == null ? '—' : _copy.station(route.destination.station.en),
           progress: t.progress,
           stops: ((route?.stops.length ?? 0) - 2).clamp(1, 7),
+          serviceLabel: widget.train == null ? null : '${widget.train!.name} · ${widget.train!.number}',
+          hindi: widget.hindi,
         ),
       ],
     );
