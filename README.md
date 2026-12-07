@@ -21,17 +21,25 @@ Build and run this workspace locally using the instructions below.
   so the train bends round curves.
 * **Train search:** filter fictional sample services by train number, name, origin, destination or
   intermediate station. Save trips locally on the device.
-* **Journey map:** a simulated New Delhi → Mathura → Agra Cantt corridor, with station stops,
-  progress, speed and a simulated ETA. Select a sample service to show its name and number. Its line
-  geometry is schematic, not verified track data.
-* **Hindi and English:** switch the search and journey status labels between Hindi and English; the
-  choice is saved on the device. Some map controls and settings remain English.
+* **Journey map:** a simulated New Delhi → Mathura → Agra Cantt corridor, with a station list,
+  progress, speed, estimated arrival and clearly marked sample delay. Select a sample service to
+  show its name and number. Its line geometry is schematic, not verified track data.
+* **Hindi and English:** switch search, journey status, station details, map controls and settings
+  between Hindi and English; the choice is saved on the device.
 * **Demo and phone GPS:** a sample simulation, or the phone's
   GPS snapped to the track with outlier filtering.
 * **Map controls:** satellite or street basemap, 2D/3D, pinch zoom, rotate, compass and a follow
   camera.
 * **Live tuning:** demo speed, coach position, coach gap, station names and the coach pin, from
   the settings panel.
+
+## Resume Project Checklist
+
+- [x] India-focused sample train search, including origin, destination and intermediate stations.
+- [x] Route/station list, journey progress, simulated ETA and explicitly marked sample delay.
+- [x] On-device saved trips and a remembered Hindi/English selection.
+- [x] Clear disclosure that the app has no official Indian Railways running-status feed.
+- [ ] Upstream license terms still need verification; no license file was present in this checkout.
 
 ## How to Run
 

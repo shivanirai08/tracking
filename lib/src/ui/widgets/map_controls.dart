@@ -2,18 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:train_tracking/src/core/geo.dart';
+import 'package:train_tracking/src/ui/app_copy.dart';
 
 const _ink = Color(0xFF1D2125);
 const _buttonSize = 42.0;
 
 class BackPill extends StatelessWidget {
   final VoidCallback? onTap;
-  const BackPill({super.key, this.onTap});
+  final bool hindi;
+  const BackPill({super.key, this.onTap, this.hindi = false});
 
   @override
   Widget build(BuildContext context) {
     return _roundButton(
-      child: const Icon(Icons.arrow_back_ios_new_rounded, size: 19, color: _ink),
+      child: Tooltip(message: hindi ? 'वापस' : 'Back', child: const Icon(Icons.arrow_back_ios_new_rounded, size: 19, color: _ink)),
       onTap: onTap,
       size: _buttonSize,
     );
@@ -22,12 +24,13 @@ class BackPill extends StatelessWidget {
 
 class SettingsPill extends StatelessWidget {
   final VoidCallback? onTap;
-  const SettingsPill({super.key, this.onTap});
+  final bool hindi;
+  const SettingsPill({super.key, this.onTap, this.hindi = false});
 
   @override
   Widget build(BuildContext context) {
     return _roundButton(
-      child: const Icon(Icons.tune_rounded, size: 21, color: _ink),
+      child: Tooltip(message: AppCopy(hindi).settings, child: const Icon(Icons.tune_rounded, size: 21, color: _ink)),
       onTap: onTap,
       size: _buttonSize,
     );
@@ -43,6 +46,7 @@ class MapControls extends StatelessWidget {
   final VoidCallback onToggleBasemap;
   final double compassDeg;
   final VoidCallback? onCompass;
+  final bool hindi;
 
   const MapControls({
     super.key,
@@ -54,10 +58,12 @@ class MapControls extends StatelessWidget {
     required this.onToggleBasemap,
     this.compassDeg = 0,
     this.onCompass,
+    this.hindi = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final copy = AppCopy(hindi);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -75,19 +81,22 @@ class MapControls extends StatelessWidget {
         _roundButton(
           size: _buttonSize,
           onTap: onToggle3d,
-          child: Text(
-            is3d ? '2D' : '3D',
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: _ink,
+          child: Tooltip(
+            message: is3d ? copy.switchTo2d : copy.switchTo3d,
+            child: Text(
+              is3d ? '2D' : '3D',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: _ink,
+              ),
             ),
           ),
         ),
         const SizedBox(height: 10),
         _zoomButtons(),
         const SizedBox(height: 10),
-        _basemapToggle(),
+          _basemapToggle(copy),
       ],
     );
   }
@@ -107,7 +116,7 @@ class MapControls extends StatelessWidget {
   static const _thumbSat =
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/15/14142/24613';
 
-  Widget _basemapToggle() => GestureDetector(
+  Widget _basemapToggle(AppCopy copy) => GestureDetector(
     onTap: onToggleBasemap,
     child: Container(
       width: 54,
@@ -144,7 +153,7 @@ class MapControls extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 3),
                 child: Text(
-                  satellite ? 'Map' : 'Satellite',
+                  satellite ? copy.mapLabel : copy.satellite,
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: satellite ? 11.5 : 9.5,
                     fontWeight: FontWeight.w700,

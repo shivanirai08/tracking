@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'package:train_tracking/src/ui/app_copy.dart';
+
 class StatusSheet extends StatelessWidget {
   final String state;
   final String updatedAgo;
@@ -15,6 +17,8 @@ class StatusSheet extends StatelessWidget {
   final int stops;
   final String? serviceLabel;
   final bool hindi;
+  final bool liveData;
+  final VoidCallback? onShowRoute;
 
   const StatusSheet({
     super.key,
@@ -31,6 +35,8 @@ class StatusSheet extends StatelessWidget {
     this.stops = 5,
     this.serviceLabel,
     this.hindi = false,
+    this.liveData = false,
+    this.onShowRoute,
   });
 
   static const green = Color(0xFF14773A);
@@ -69,7 +75,7 @@ class StatusSheet extends StatelessWidget {
         children: [
           Row(
             children: [
-              const _LiveDot(),
+              _LiveDot(live: liveData),
               const SizedBox(width: 9),
               Text(state, style: font(13.5)),
               const Spacer(),
@@ -102,9 +108,9 @@ class StatusSheet extends StatelessWidget {
               Expanded(
                 flex: 40,
                 child: _labeled(
-                  hindi ? 'अगला' : 'NEXT',
-                  detail: ' · $nextDistance · $nextEta',
+                  AppCopy(hindi).etaHeading(liveData),
                   Text(nextStation, maxLines: 1, style: font(17.5, weight: FontWeight.w400)),
+                  detail: ' · $nextDistance · $nextEta',
                 ),
               ),
               Expanded(
@@ -130,7 +136,7 @@ class StatusSheet extends StatelessWidget {
               Expanded(
                 flex: 17,
                 child: _labeled(
-                  hindi ? 'देरी' : 'DELAY',
+                  AppCopy(hindi).delayHeading(liveData),
                   Text(
                     delay,
                     maxLines: 1,
@@ -142,6 +148,18 @@ class StatusSheet extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           _ProgressRail(origin: origin, dest: dest, progress: progress, stops: stops),
+          if (onShowRoute != null) ...[
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: onShowRoute,
+                icon: const Icon(Icons.route_rounded, size: 16),
+                label: Text(hindi ? 'रूट और स्टेशन' : 'Route & stations'),
+                style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -177,19 +195,20 @@ class StatusSheet extends StatelessWidget {
 }
 
 class _LiveDot extends StatelessWidget {
-  const _LiveDot();
+  final bool live;
+  const _LiveDot({required this.live});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: 14,
       height: 14,
-      decoration: const BoxDecoration(color: Color(0xFFD5EBDC), shape: BoxShape.circle),
+      decoration: BoxDecoration(color: live ? const Color(0xFFD5EBDC) : const Color(0xFFE7E9EA), shape: BoxShape.circle),
       alignment: Alignment.center,
       child: Container(
         width: 9,
         height: 9,
-        decoration: const BoxDecoration(color: StatusSheet.green, shape: BoxShape.circle),
+        decoration: BoxDecoration(color: live ? StatusSheet.green : StatusSheet.grey, shape: BoxShape.circle),
       ),
     );
   }

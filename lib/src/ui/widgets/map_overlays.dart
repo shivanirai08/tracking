@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:train_tracking/src/ui/widgets/status_sheet.dart';
+import 'package:train_tracking/src/ui/app_copy.dart';
 
 class StationLabel extends StatelessWidget {
   final String name;
@@ -83,7 +84,8 @@ class InfoChip extends StatelessWidget {
 
 class FollowButton extends StatelessWidget {
   final VoidCallback onTap;
-  const FollowButton({super.key, required this.onTap});
+  final bool hindi;
+  const FollowButton({super.key, required this.onTap, this.hindi = false});
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +106,7 @@ class FollowButton extends StatelessWidget {
             const Icon(Icons.navigation, size: 15, color: Colors.white),
             const SizedBox(width: 8),
             Text(
-              'Follow train',
+              AppCopy(hindi).followTrain,
               style: StatusSheet.font(13, weight: FontWeight.w600, color: Colors.white),
             ),
           ],

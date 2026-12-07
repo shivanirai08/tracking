@@ -444,11 +444,11 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
   Widget _chrome(TrackingState t) => SafeArea(
     child: Stack(
       children: [
-        Positioned(left: 15, top: 22, child: BackPill(onTap: SystemNavigator.pop)),
+        Positioned(left: 15, top: 22, child: BackPill(hindi: widget.hindi, onTap: () => Navigator.of(context).maybePop())),
         Positioned(
           right: 15,
           top: 22,
-          child: SettingsPill(onTap: () => _scaffold.currentState?.openEndDrawer()),
+          child: SettingsPill(hindi: widget.hindi, onTap: () => _scaffold.currentState?.openEndDrawer()),
         ),
         Positioned(left: 70, right: 70, top: 28, child: IgnorePointer(child: _statusChips(t))),
         Positioned(left: 15, right: 15, bottom: 10, child: _bottomPanel(t)),
@@ -538,16 +538,16 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
               _ => Icons.my_location_rounded,
             },
             text: t.motion.kind == MotionKind.offLine
-                ? 'Away from the track · ${t.motion.label}'
-                : t.motion.label,
+                ? '${_copy.awayFromTrack} · ${_copy.motionLabel(t.motion.kind)}'
+                : _copy.motionLabel(t.motion.kind),
           ),
         if (t.live && t.route == null && t.motion.kind == MotionKind.unknown)
-          InfoChip(icon: Icons.gps_not_fixed_rounded, text: t.status),
-        if (showUpdated) const InfoChip(icon: Icons.check_circle_rounded, text: 'Position updated'),
+          InfoChip(icon: Icons.gps_not_fixed_rounded, text: _copy.waitingForGps),
+        if (showUpdated) InfoChip(icon: Icons.check_circle_rounded, text: _copy.positionUpdated),
         if (showReject)
           InfoChip(
             icon: Icons.block_rounded,
-            text: 'Ignored · ${t.rejectNote!.replaceFirst('position ', '')}',
+            text: '${_copy.ignored} · ${t.rejectNote!.replaceFirst('position ', '')}',
           ),
       ],
     );
@@ -575,30 +575,94 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
                   onToggleBasemap: () => setState(() => _satellite = !_satellite),
                   compassDeg: _northOnScreenDeg,
                   onCompass: !_following && !_flyingHome && !_northUp ? _faceNorth : null,
+                  hindi: widget.hindi,
                 ),
               ],
             ),
             if (!_following && !_flyingHome)
-              Positioned(bottom: 8, child: FollowButton(onTap: _follow)),
+              Positioned(bottom: 8, child: FollowButton(onTap: _follow, hindi: widget.hindi)),
           ],
         ),
         const SizedBox(height: 12),
         StatusSheet(
-          state: t.motion.short,
-          updatedAgo: t.updatedAgo(DateTime.now()),
+          state: t.live ? _copy.motionLabel(t.motion.kind) : _copy.demoSimulation,
+          updatedAgo: _updatedAgo(t, DateTime.now()),
           nextStation: next == null ? '—' : _copy.station(next.station.en),
-          nextDistance: _km(gap),
-          nextEta: _eta(t.secondsAhead(gap)),
+          nextDistance: '${_copy.distance} ${_km(gap)}',
+          nextEta: _sampleEta(t.secondsAhead(gap)),
           speed: t.speedKmh.round().toString(),
-          delay: t.live ? '—' : _copy.sampleOnly,
+          delay: t.live
+              ? '—'
+              : widget.train == null ? _copy.sampleOnly : _copy.sampleDelayValue(widget.train!.delayMinutes),
           origin: route == null ? '—' : _copy.station(route.origin.station.en),
           dest: route == null ? '—' : _copy.station(route.destination.station.en),
           progress: t.progress,
           stops: ((route?.stops.length ?? 0) - 2).clamp(1, 7),
           serviceLabel: widget.train == null ? null : '${widget.train!.name} · ${widget.train!.number}',
           hindi: widget.hindi,
+          liveData: t.live,
+          onShowRoute: route == null ? null : () => _showRouteDetails(t),
         ),
       ],
+    );
+  }
+
+  Future<void> _showRouteDetails(TrackingState t) async {
+    final route = t.route;
+    if (route == null) return;
+    final copy = _copy;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.62,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(copy.routeStations, style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 4),
+                  Text('${copy.station(route.origin.station.en)} → ${copy.station(route.destination.station.en)}',
+                      style: Theme.of(context).textTheme.bodyMedium),
+                  const SizedBox(height: 8),
+                  Text(copy.routeDemoNote, style: Theme.of(context).textTheme.bodySmall),
+                  const SizedBox(height: 4),
+                  Text(copy.calculatedEtaNote(t.live), style: Theme.of(context).textTheme.bodySmall),
+                ]),
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: ListView.builder(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  itemCount: route.stops.length,
+                  itemBuilder: (context, index) {
+                    final stop = route.stops[index];
+                    final remaining = stop.along - t.along;
+                    final passed = remaining < -120;
+                    final current = remaining.abs() <= 120;
+                    final state = passed ? copy.passed : current ? copy.atStation : copy.upcoming;
+                    final eta = passed ? null : _eta(t.secondsAhead(math.max(0.0, remaining).toDouble()));
+                    final isEnd = index == 0 || index == route.stops.length - 1;
+                    return ListTile(
+                      leading: Icon(
+                        passed ? Icons.check_circle_rounded : current ? Icons.radio_button_checked_rounded : Icons.circle_outlined,
+                        color: passed || current ? StatusSheet.green : StatusSheet.grey,
+                      ),
+                      title: Text(copy.station(stop.station.en), style: TextStyle(fontWeight: isEnd ? FontWeight.w700 : FontWeight.w500)),
+                      subtitle: Text('$state${eta == null ? '' : ' · ${t.live ? copy.estimateEta : copy.sampleEta}: $eta'}'),
+                      trailing: Text('${(stop.along / 1000).toStringAsFixed(0)} km'),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -636,6 +700,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
       onStationNames: (v) => setState(() => _stationNames = v),
       coachPin: _coachPin,
       onCoachPin: (v) => setState(() => _coachPin = v),
+      hindi: widget.hindi,
     );
   }
 
@@ -648,6 +713,22 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
     final h = at.hour % 12 == 0 ? 12 : at.hour % 12;
     final m = at.minute.toString().padLeft(2, '0');
     return '$h:$m ${at.hour < 12 ? 'AM' : 'PM'}';
+  }
+
+  String _sampleEta(double? seconds) {
+    final eta = _eta(seconds);
+    return eta == '—' ? eta : '~$eta';
+  }
+
+  String _updatedAgo(TrackingState state, DateTime now) {
+    if (!widget.hindi) return state.updatedAgo(now);
+    if (!state.live) return 'अभी';
+    final last = state.lastFixAt;
+    if (last == null) return '—';
+    final seconds = now.difference(last).inSeconds;
+    if (seconds < 2) return 'अभी';
+    if (seconds < 60) return '$seconds सेकंड पहले';
+    return '${seconds ~/ 60} मिनट पहले';
   }
 }
 

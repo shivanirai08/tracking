@@ -7,7 +7,7 @@ class SampleTrain {
   final List<String> via;
   final String departure;
   final String arrival;
-  final String status;
+  final int delayMinutes;
 
   const SampleTrain({
     required this.number,
@@ -17,7 +17,7 @@ class SampleTrain {
     this.via = const [],
     required this.departure,
     required this.arrival,
-    required this.status,
+    required this.delayMinutes,
   });
 
   static const all = [
@@ -29,7 +29,7 @@ class SampleTrain {
       via: ['Mathura Junction'],
       departure: '08:10',
       arrival: '11:35',
-      status: 'On time · sample',
+      delayMinutes: 0,
     ),
     SampleTrain(
       number: 'RS 12002',
@@ -39,7 +39,7 @@ class SampleTrain {
       via: ['Mathura Junction'],
       departure: '12:40',
       arrival: '16:05',
-      status: '12 min late · sample',
+      delayMinutes: 12,
     ),
     SampleTrain(
       number: 'RS 12003',
@@ -49,7 +49,7 @@ class SampleTrain {
       via: ['Mathura Junction'],
       departure: '17:20',
       arrival: '18:35',
-      status: 'On time · sample',
+      delayMinutes: 0,
     ),
   ];
 }

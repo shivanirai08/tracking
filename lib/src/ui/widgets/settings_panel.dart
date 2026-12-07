@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:train_tracking/src/tracking/tracking_state.dart';
+import 'package:train_tracking/src/ui/app_copy.dart';
 import 'package:train_tracking/src/ui/widgets/status_sheet.dart';
 
 class SettingsPanel extends StatelessWidget {
@@ -16,6 +17,7 @@ class SettingsPanel extends StatelessWidget {
   final double minGapUnits, maxGapUnits;
   final ValueChanged<double> onGapUnits;
   final bool stationNames, coachPin;
+  final bool hindi;
   final ValueChanged<bool> onStationNames, onCoachPin;
 
   const SettingsPanel({
@@ -37,6 +39,7 @@ class SettingsPanel extends StatelessWidget {
     required this.onStationNames,
     required this.coachPin,
     required this.onCoachPin,
+    this.hindi = false,
   });
 
   static const _font = StatusSheet.font;
@@ -46,6 +49,7 @@ class SettingsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final demo = drive == Drive.demo;
+    final copy = AppCopy(hindi);
     return Drawer(
       width: 304,
       backgroundColor: Colors.white,
@@ -59,7 +63,7 @@ class SettingsPanel extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text('Settings', style: _font(20, weight: FontWeight.w600)),
+                  child: Text(copy.settings, style: _font(20, weight: FontWeight.w600)),
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
@@ -67,16 +71,16 @@ class SettingsPanel extends StatelessWidget {
                 ),
               ],
             ),
-            _section('DATA SOURCE'),
+            _section(copy.dataSource),
             _sourceTile(
               Drive.demo,
               Icons.play_circle_outline_rounded,
-              'Demo simulation',
-              'New Delhi → Agra Cantt',
+              copy.demoSimulation,
+              '${copy.station('New Delhi')} → ${copy.station('Agra Cantt')}',
             ),
             const SizedBox(height: 8),
-            _sourceTile(Drive.gps, Icons.gps_fixed_rounded, 'Live GPS', 'This phone\'s location'),
-            _section('DEMO SPEED'),
+            _sourceTile(Drive.gps, Icons.gps_fixed_rounded, copy.liveGps, copy.thisPhone),
+            _section(copy.demoSpeed),
             Opacity(
               opacity: demo ? 1 : 0.4,
               child: Column(
@@ -87,7 +91,7 @@ class SettingsPanel extends StatelessWidget {
                       Text('${_x(speedFactor)}×', style: _font(17, weight: FontWeight.w600)),
                       const Spacer(),
                       Text(
-                        'top ${(baseTopKmh * speedFactor).round()} km/h',
+                        '${copy.topSpeed} ${(baseTopKmh * speedFactor).round()} km/h',
                         style: _font(12, weight: FontWeight.w400, color: StatusSheet.grey),
                       ),
                     ],
@@ -116,26 +120,26 @@ class SettingsPanel extends StatelessWidget {
                   ),
                   if (!demo)
                     Text(
-                      'Live GPS uses the real speed.',
+                      copy.realSpeedHint,
                       style: _font(11.5, weight: FontWeight.w400, color: StatusSheet.grey),
                     ),
                 ],
               ),
             ),
-            _section('COACH POSITION'),
+            _section(copy.coachPosition),
             SizedBox(
               width: double.infinity,
               child: SegmentedButton<bool>(
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: true,
                     icon: Icon(Icons.first_page_rounded),
-                    label: Text('First coach'),
+                    label: Text(copy.firstCoach),
                   ),
                   ButtonSegment(
                     value: false,
                     icon: Icon(Icons.last_page_rounded),
-                    label: Text('Last coach'),
+                    label: Text(copy.lastCoach),
                   ),
                 ],
                 selected: {coachKAtFront},
@@ -152,11 +156,11 @@ class SettingsPanel extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               coachKAtFront
-                  ? 'First coach, right behind the locomotive.'
-                  : 'Last coach, at the end of the train.',
+                  ? '${copy.firstCoach}, ${copy.firstCoachHint}'
+                  : '${copy.lastCoach}, ${copy.lastCoachHint}',
               style: _font(11.5, weight: FontWeight.w400, color: StatusSheet.grey),
             ),
-            _section('COACH GAP'),
+            _section(copy.coachGap),
             Text('${gapUnits.toStringAsFixed(2)} units', style: _font(17, weight: FontWeight.w600)),
             Row(
               children: [
@@ -175,12 +179,12 @@ class SettingsPanel extends StatelessWidget {
               ],
             ),
             Text(
-              'Space between vehicles; a vehicle is 4 units long.',
+              copy.gapDescription,
               style: _font(11.5, weight: FontWeight.w400, color: StatusSheet.grey),
             ),
-            _section('MAP'),
-            _switch(Icons.label_outline_rounded, 'Station names', stationNames, onStationNames),
-            _switch(Icons.push_pin_outlined, 'Coach pin', coachPin, onCoachPin),
+            _section(copy.map),
+            _switch(Icons.label_outline_rounded, copy.stationNames, stationNames, onStationNames),
+            _switch(Icons.push_pin_outlined, copy.coachPin, coachPin, onCoachPin),
           ],
         ),
       ),

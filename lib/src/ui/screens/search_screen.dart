@@ -198,7 +198,7 @@ class _TrainCard extends StatelessWidget {
         Row(children: [
           const Icon(Icons.circle, size: 9, color: Color(0xFF14773A)),
           const SizedBox(width: 7),
-          Expanded(child: Text(train.number == 'RS 12002' ? AppCopy(hindi).lateSample : AppCopy(hindi).onTimeSample, style: const TextStyle(color: Color(0xFF526157)))),
+          Expanded(child: Text(AppCopy(hindi).sampleDelayValue(train.delayMinutes), style: const TextStyle(color: Color(0xFF526157)))),
           IconButton(
             tooltip: isSaved ? AppCopy(hindi).removeSaved : AppCopy(hindi).saveTrip,
             visualDensity: VisualDensity.compact,
