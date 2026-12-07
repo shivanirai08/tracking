@@ -1,29 +1,32 @@
-# Live Train Tracking
+# RailSaathi — India Train Journey Demo
 
-A Flutter demo that live-tracks an Indian Railways train on a tilted satellite map. The train is
-drawn in "3D" from pre-rendered sprite flipbooks and follows the real rail network. No backend, no
-uploads, no Google Maps API key.
+A Flutter resume project for an India-focused train journey experience. It uses sample data and a
+simulated train position; it does not provide official Indian Railways running status, live train
+tracking, booking, or verified timetable information. Phone GPS mode tracks the device and snaps
+it to the bundled rail graph. No backend or Google Maps API key is used.
+
+This workspace was based on [live_train_tracking_flutter_demo](https://github.com/chayanforyou/live_train_tracking_flutter_demo).
+No license file is present in the available checkout, so reuse and redistribution terms have not
+been verified. Keep this attribution and confirm the upstream license before publishing a fork.
 
 https://github.com/user-attachments/assets/b3f7a540-ebf0-4dcc-bbcf-43cc1d46e6c9
 
 ## Download
 
-Get the Android APK from the
-[latest release](https://github.com/chayanforyou/live_train_tracking_flutter_demo/releases/latest)
-or download it directly:
-[train_tracking.apk](https://github.com/chayanforyou/live_train_tracking_flutter_demo/releases/latest/download/train_tracking.apk).
+Build and run this workspace locally using the instructions below.
 
 ## Key Features
 
 * **3D train on a tilted map:** every vehicle picks the sprite frame for the rail bearing under it,
   so the train bends round curves.
-* **Real rail network:** a graph of India's stations, junctions and track with smoothed corners
-  and shortest-path routing.
-* **Demo and live GPS:** a Dhaka → Chattogram simulation on a timetable speed curve, or the phone's
+* **Train search:** filter fictional sample services by train number, name or station.
+* **Journey map:** a simulated New Delhi → Mathura → Agra Cantt corridor, with station stops,
+  progress, speed and a simulated ETA. Its line geometry is schematic, not verified track data.
+* **Demo and phone GPS:** a sample simulation, or the phone's
   GPS snapped to the track with outlier filtering.
 * **Map controls:** satellite or street basemap, 2D/3D, pinch zoom, rotate, compass and a follow
   camera.
-* **Live tuning:** demo speed, coach ক position, coach gap, station names and the coach pin, from
+* **Live tuning:** demo speed, coach position, coach gap, station names and the coach pin, from
   the settings panel.
 
 ## How to Run

@@ -72,7 +72,7 @@ class SettingsPanel extends StatelessWidget {
               Drive.demo,
               Icons.play_circle_outline_rounded,
               'Demo simulation',
-              'Dhaka → Chattogram',
+              'New Delhi → Agra Cantt',
             ),
             const SizedBox(height: 8),
             _sourceTile(Drive.gps, Icons.gps_fixed_rounded, 'Live GPS', 'This phone\'s location'),
@@ -122,7 +122,7 @@ class SettingsPanel extends StatelessWidget {
                 ],
               ),
             ),
-            _section('COACH ক POSITION'),
+            _section('COACH POSITION'),
             SizedBox(
               width: double.infinity,
               child: SegmentedButton<bool>(
@@ -180,7 +180,7 @@ class SettingsPanel extends StatelessWidget {
             ),
             _section('MAP'),
             _switch(Icons.label_outline_rounded, 'Station names', stationNames, onStationNames),
-            _switch(Icons.push_pin_outlined, 'Coach pin (ক)', coachPin, onCoachPin),
+            _switch(Icons.push_pin_outlined, 'Coach pin', coachPin, onCoachPin),
           ],
         ),
       ),

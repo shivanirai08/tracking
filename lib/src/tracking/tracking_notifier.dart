@@ -10,7 +10,9 @@ import 'package:train_tracking/src/tracking/tracking_state.dart';
 import 'package:train_tracking/src/train/consist.dart';
 import 'package:train_tracking/src/train/train_motion.dart';
 
-final railGraphProvider = FutureProvider<RailGraph>((ref) async => RailGraph.loadGraph());
+final railGraphProvider = FutureProvider<RailGraph>(
+  (ref) async => RailGraph.loadGraph(asset: 'assets/geo/india_demo_v1.json'),
+);
 
 final trackingProvider = NotifierProvider.autoDispose<TrackingNotifier, TrackingState>(
   TrackingNotifier.new,
@@ -19,7 +21,7 @@ final trackingProvider = NotifierProvider.autoDispose<TrackingNotifier, Tracking
 class TrackingNotifier extends Notifier<TrackingState> {
   static const tickSeconds = 0.04;
   static const _tickInterval = Duration(milliseconds: 40);
-  static const _dhakaCode = 'N068', _chattogramCode = 'N055';
+  static const _demoOriginCode = 'NDLS', _demoDestinationCode = 'AGC';
   static const snapLimitM = 3000.0;
   static const stickyM = 25.0;
   static const demoTopKmh = 72.0;
@@ -152,7 +154,7 @@ class TrackingNotifier extends Notifier<TrackingState> {
   }
 
   RailRoute _demoRoute() {
-    final from = _graph.stationByCode(_dhakaCode), to = _graph.stationByCode(_chattogramCode);
+    final from = _graph.stationByCode(_demoOriginCode), to = _graph.stationByCode(_demoDestinationCode);
     final route = (from != null && to != null) ? _graph.route(from.id, to.id) : null;
     if (route != null) return route;
     final longest = _graph.edges.reduce((x, y) => x.length >= y.length ? x : y);

@@ -54,7 +54,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
   static const _labelsUrl =
       'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
   static const _userAgent = 'io.github.chayanforyou.traintracking';
-  static const _fallbackCenter = LatLng(24.3, 91.3);
+  static const _fallbackCenter = LatLng(27.9, 77.65);
   static const _followZoom = 17.0;
   static const _camHeadingOffset = 25.0;
   static const _vehicleDpPerUnit = 20.0;
@@ -585,7 +585,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
           nextDistance: _km(gap),
           nextEta: _eta(t.secondsAhead(gap)),
           speed: t.speedKmh.round().toString(),
-          delay: t.live ? '—' : '+1h 11m',
+          delay: t.live ? '—' : 'Sample',
           origin: route?.origin.station.en ?? '—',
           dest: route?.destination.station.en ?? '—',
           progress: t.progress,
