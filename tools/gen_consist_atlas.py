@@ -41,11 +41,11 @@ VIEW = np.array([0.0, -math.sin(TILT), math.cos(TILT)])
 HALF = (LIGHT + VIEW) / np.linalg.norm(LIGHT + VIEW)
 AMBIENT = 0.55
 
-BLUE = (38, 84, 196)
-BLUE_DARK = (24, 50, 128)
-BLUE_LIGHT = (92, 140, 230)
-GREEN = (24, 120, 60)
-GREEN_DARK = (14, 80, 40)
+BLUE = (42, 98, 178)
+BLUE_DARK = (25, 57, 117)
+BLUE_LIGHT = (103, 157, 216)
+GREEN = (38, 91, 158)          # Indian LHB sleeper/coach blue
+GREEN_DARK = (25, 57, 105)
 WHITE = (240, 240, 236)
 ROOF = (206, 208, 206)
 RED = (200, 34, 44)
@@ -142,22 +142,27 @@ def running_gear(m, half, under=True):
 
 
 def coach():
+    """Indian LHB passenger coach: steel blue body, end doors and barred windows."""
     m = Mesh()
     h, hw = VEHICLE_LEN / 2, VEHICLE_W / 2
     running_gear(m, h)
     z_low, z_mid, z_eave, z_crown = 0.18, 0.50, 0.84, 0.98
     m.box(-h, h, -hw, hw, z_low, z_mid, GREEN, ends=GREEN_DARK, skip=('top',))
     m.extrude(-h, h, arch(hw, z_eave, z_crown, z_mid), WHITE, top=ROOF, ends=(222, 222, 218), smooth=True)
-    m.side(-h, h, z_mid - 0.035, z_mid + 0.02, RED)                       # waist line
+    m.side(-h, h, z_mid - 0.035, z_mid + 0.02, (205, 211, 218))            # LHB waist band
     win0, win1, n = -h + 0.52, h - 0.52, 8
     step = (win1 - win0) / n
     for i in range(n):
         x = win0 + i * step
         m.side(x + 0.05, x + step - 0.05, z_mid + 0.09, z_mid + 0.27, GLASS, 2)
         m.side(x + 0.05, x + step - 0.05, z_mid + 0.22, z_mid + 0.27, GLINT, 3)
+        # Thin window bars are a defining visible detail on Indian sleeper stock.
+        for bar in (-0.025, 0.025):
+            m.side(x + step / 2 - 0.012, x + step / 2 + 0.012,
+                   z_mid + 0.08, z_mid + 0.28, (165, 181, 198), 4)
     for s in (-1, 1):
         d0, d1 = sorted((s * (h - 0.40), s * (h - 0.14)))
-        m.side(d0, d1, z_low + 0.03, z_mid, (18, 98, 50), 2)                   # doors
+        m.side(d0, d1, z_low + 0.03, z_mid, (24, 62, 112), 2)                  # end doors
         m.side(d0, d1, z_mid + 0.02, z_eave - 0.03, (214, 214, 208), 2)
         m.side(d0 + 0.05, d1 - 0.05, z_mid + 0.09, z_mid + 0.25, GLASS, 3)
         m.end(s * h, -0.17, 0.17, z_low + 0.04, z_eave - 0.04, (60, 64, 70), s)  # gangway
@@ -187,27 +192,31 @@ def power_vehicle():
 
 
 def loco():
-    """Asymmetric: cab + nose at +x (the direction of travel)."""
+    """Indian WAP-7 electric locomotive with two cabs and blue-white livery."""
     m = Mesh()
     h, hw = VEHICLE_LEN / 2 - 0.15, VEHICLE_W / 2
     w = hw - 0.05
     running_gear(m, h)
     m.extrude(-h, h - 1.0, chamfer(w, 0.18, 0.88, 0.09), BLUE, top=BLUE_DARK, ends=BLUE_DARK)       # hood
-    m.extrude(h - 1.0, h - 0.45, chamfer(hw, 0.18, 1.02, 0.08), BLUE, top=BLUE_DARK, ends=BLUE)    # cab
-    m.extrude(h - 0.45, h, chamfer(w, 0.18, 0.62, 0.06), BLUE_LIGHT, top=BLUE, ends=BLUE)          # nose
+    m.extrude(h - 1.0, h - 0.45, chamfer(hw, 0.18, 1.02, 0.08), BLUE, top=BLUE_DARK, ends=BLUE)    # front cab
+    m.extrude(h - 0.45, h, chamfer(w, 0.18, 0.62, 0.06), BLUE_LIGHT, top=BLUE, ends=BLUE)          # front nose
+    # The WAP-7 has a driving cab at each end; mirror the cab/nose geometry.
+    m.extrude(-h, -h + 0.45, chamfer(w, 0.18, 0.62, 0.06), BLUE_LIGHT, top=BLUE, ends=BLUE)
+    m.extrude(-h + 0.45, -h + 1.0, chamfer(hw, 0.18, 1.02, 0.08), BLUE, top=BLUE_DARK, ends=BLUE)
 
-    m.side(h - 0.95, h - 0.55, 0.70, 0.92, GLASS, 2)                      # cab side windows
-    m.side(h - 0.95, h - 0.55, 0.86, 0.92, GLINT, 3)
-    for y0, y1 in ((-hw + 0.1, -0.03), (0.03, hw - 0.1)):                  # split windscreen
-        m.end(h - 0.45, y0, y1, 0.70, 0.95, GLASS, 1, layer=2)
-        m.end(h - 0.45, y0, y1, 0.89, 0.95, GLINT, 1, layer=3)
-    m.end(h, -w, w, 0.28, 0.36, YELLOW, 1)                                # nose stripe
-    for y in (-0.24, 0.24):                                                # headlights
-        m.end(h, y - 0.06, y + 0.06, 0.44, 0.52, LAMP, 1, layer=2)
-    m.end(h - 0.45, -0.07, 0.07, 0.97, 1.00, LAMP, 1, layer=2)
-    for y in (-0.24, 0.24):                                                # tail lights
-        m.end(-h, y - 0.05, y + 0.05, 0.30, 0.38, RED, -1)
-    m.side(-h, h, 0.30, 0.36, YELLOW, inset=0.05)                         # body stripe
+    for direction in (-1, 1):
+        cab = direction * (h - 0.75)
+        nose = direction * h
+        m.side(cab - 0.20, cab + 0.20, 0.70, 0.92, GLASS, 2)              # cab side windows
+        m.side(cab - 0.20, cab + 0.20, 0.86, 0.92, GLINT, 3)
+        for y0, y1 in ((-hw + 0.1, -0.03), (0.03, hw - 0.1)):
+            m.end(direction * (h - 0.45), y0, y1, 0.70, 0.95, GLASS, direction, layer=2)
+            m.end(direction * (h - 0.45), y0, y1, 0.89, 0.95, GLINT, direction, layer=3)
+        m.end(nose, -w, w, 0.28, 0.36, YELLOW, direction)                 # safety stripe
+        for y in (-0.24, 0.24):
+            m.end(nose, y - 0.06, y + 0.06, 0.44, 0.52, LAMP, direction, layer=2)
+        m.end(direction * (h - 0.45), -0.07, 0.07, 0.97, 1.00, LAMP, direction, layer=2)
+    m.side(-h, h, 0.38, 0.48, WHITE, inset=0.05)                         # white side band
     for i in range(5):                                                     # hood louvres
         x = -h + 0.3 + i * 0.5
         m.side(x, x + 0.3, 0.52, 0.76, BLUE_DARK, 2, inset=0.05)

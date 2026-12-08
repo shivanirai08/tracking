@@ -1,69 +1,77 @@
-# Live Train Tracking
+# Indian Railway Tracking
 
-A Flutter demo that live-tracks an Indian Railways train on a tilted satellite map. The train is
-drawn in "3D" from pre-rendered sprite flipbooks and follows the real rail network. No backend, no
-uploads, no Google Maps API key.
+An Android and Flutter demo for the New Delhi (NDLS) to Agra Cantt (AGC) corridor. It draws a
+train consist on an interactive satellite or street map, snaps device GPS fixes to railway track,
+and routes through an OpenStreetMap-derived rail graph.
 
-https://github.com/user-attachments/assets/b3f7a540-ebf0-4dcc-bbcf-43cc1d46e6c9
+## Tracking modes
 
-## Download
+- **Demo simulation:** follows the bundled NDLS–AGC route with a generated timetable-style speed
+  curve (up to 130 km/h). It is simulated movement, not an Indian Railways timetable or live train
+  position.
+- **Device GPS:** uses this phone's location and reported speed, filters poor fixes, and snaps the
+  result to the bundled rail network. This is not train identification or a live railway feed.
 
-Get the Android APK from the
-[latest release](https://github.com/chayanforyou/live_train_tracking_flutter_demo/releases/latest)
-or download it directly:
-[train_tracking.apk](https://github.com/chayanforyou/live_train_tracking_flutter_demo/releases/latest/download/train_tracking.apk).
+The app has no backend, account system, or live train API. Train sprites are baked locally and show
+a WAP-7-style electric locomotive with LHB-style passenger coaches. Map tiles are loaded from the
+configured public map providers and need an internet connection.
 
-## Key Features
+## Setup
 
-* **3D train on a tilted map:** every vehicle picks the sprite frame for the rail bearing under it,
-  so the train bends round curves.
-* **Real rail network:** a graph of India's stations, junctions and track with smoothed corners
-  and shortest-path routing.
-* **Demo and live GPS:** a Dhaka → Chattogram simulation on a timetable speed curve, or the phone's
-  GPS snapped to the track with outlier filtering.
-* **Map controls:** satellite or street basemap, 2D/3D, pinch zoom, rotate, compass and a follow
-  camera.
-* **Live tuning:** demo speed, coach ক position, coach gap, station names and the coach pin, from
-  the settings panel.
+1. Install Flutter with Dart `^3.13.7` and the Android SDK.
+2. Run `flutter pub get`.
+3. Run `flutter run` to launch on a connected device or emulator.
+4. Grant location permission and choose **Live GPS** in Settings to use device tracking.
 
-## How to Run
+Useful local checks:
 
-1. **Flutter SDK** with Dart `^3.13.7`.
-2. **Run:** `flutter pub get` then `flutter run`.
-3. **Live GPS:** allow location access and pick *Live GPS* in Settings.
-
-## Tech Stack
-
-* **[Flutter](https://flutter.dev):** UI and custom painting of the track and train.
-* **[flutter_map](https://pub.dev/packages/flutter_map):** map tiles from Esri World Imagery and
-  OpenStreetMap.
-* **[flutter_riverpod](https://pub.dev/packages/flutter_riverpod):** tracking state.
-* **[geolocator](https://pub.dev/packages/geolocator)** and
-  **[permission_handler](https://pub.dev/packages/permission_handler):** live GPS.
-* **[wakelock_plus](https://pub.dev/packages/wakelock_plus):** keeps the screen on while tracking.
-
-## Project Structure
-
-```
-lib/src/
-  core/       # geo maths: distance, bearing, snapping, corner rounding
-  rail/       # rail graph loader, routing and snapping
-  train/      # consist layout, sprite atlas and painter, motion filter
-  map/        # tilt camera, track bed layer, gestures
-  tracking/   # Riverpod state: demo and GPS pipeline
-  ui/         # live map screen and widgets
-assets/
-  geo/        # rail_graph_v1.json
-  train/      # sprite flipbooks (PNG + JSON)
-tools/        # data and sprite bake scripts
-test/         # mirrors lib/src
+```sh
+flutter analyze
+flutter test
+flutter build apk
 ```
 
-## Tools
+## Data and attribution
 
-* **Rail graph:** `python3 -I tools/build_rail_graph.py <nodes.json> <edges.json> [assets/geo/rail_graph_v1.json]`
-* **Train sprites:** `python3 tools/gen_consist_atlas.py [out_dir]`, needs `numpy` and `pillow`.
+The bundled New Delhi–Agra corridor graph is derived from OpenStreetMap railway ways and station
+nodes in the Delhi–Mathura–Agra region. Station coordinates, names, and references come from the
+OSM extract; track geometry is simplified for routing and display. OSM data is available under the
+[ODbL](https://www.openstreetmap.org/copyright); © OpenStreetMap contributors. The graph records
+its source date in `assets/geo/rail_graph_v1.json`.
 
-## Support & Contributions
+The project is based on [Chayan's live train tracking Flutter demo](https://github.com/chayanforyou/live_train_tracking_flutter_demo).
+The upstream repository does not provide a reuse license in the checked-out source, so permission
+for redistribution has not been confirmed. Preserve this attribution and verify the author's terms
+before redistributing the app or source.
 
-Found a bug or have an idea? **Open an issue** or send a **pull request**.
+## Project layout
+
+```text
+lib/src/core/       # geo maths, snapping, and corner rounding
+lib/src/rail/       # graph loading, routing, and track snapping
+lib/src/train/      # consist layout, motion filter, sprite atlas and painter
+lib/src/map/        # tilted map camera, track bed, and gestures
+lib/src/tracking/   # Riverpod demo and device GPS pipeline
+lib/src/ui/         # map screen and controls
+assets/geo/         # OSM-derived NDLS–AGC rail graph
+assets/train/       # generated sprite flipbooks
+tools/              # graph and sprite generation scripts
+test/               # unit and widget tests
+```
+
+## Regenerating assets
+
+- **Graph:** download an Overpass JSON extract containing railway=rail ways with node refs and
+  geometry, plus railway=station/halt nodes, then run
+  `python3 tools/build_rail_graph.py <overpass.json> [assets/geo/rail_graph_v1.json]`. Include the
+  way node references and coordinate-bearing node objects in the export. The builder
+  filters metro and non-mainline service tracks and preserves OSM station references and source
+  timestamp. Attribute any redistributed OSM-derived data under ODbL.
+- **Train sprites:** run `python3 tools/gen_consist_atlas.py [out_dir]`; requires `numpy` and
+  `pillow` already available in the local Python environment.
+
+## Original project
+
+Original project and author: [Chayan — live_train_tracking_flutter_demo](https://github.com/chayanforyou/live_train_tracking_flutter_demo).
+This fork adapts the bundled corridor and presentation for Indian Railways while retaining the
+original app architecture and attribution. Reuse and redistribution terms remain unverified.

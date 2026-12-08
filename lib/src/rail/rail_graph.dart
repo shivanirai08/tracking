@@ -103,7 +103,7 @@ class RailGraph {
         id,
         m['code'] as String? ?? '',
         m['en'] as String? ?? '',
-        m['bn'] as String? ?? '',
+        m['hi'] as String? ?? '',
         LatLng((m['lat'] as num).toDouble(), (m['lng'] as num).toDouble()),
         isStation: ((m['st'] as num?)?.toInt() ?? 1) == 1,
       ),
@@ -192,6 +192,18 @@ class RailGraph {
   RailRoute? route(int from, int to) {
     final path = shortestPath(from, to);
     return path == null ? null : routeFor(path);
+  }
+
+  /// Joins shortest-path legs through required corridor waypoints.
+  RailRoute? routeVia(List<int> waypoints) {
+    if (waypoints.length < 2) return null;
+    final joined = <int>[];
+    for (var i = 0; i + 1 < waypoints.length; i++) {
+      final leg = shortestPath(waypoints[i], waypoints[i + 1]);
+      if (leg == null) return null;
+      joined.addAll(joined.isEmpty ? leg : leg.skip(1));
+    }
+    return routeFor(joined);
   }
 
   RailRoute corridor(GraphEdge edge, {double maxTurnDeg = 60, int maxEdges = 400}) {

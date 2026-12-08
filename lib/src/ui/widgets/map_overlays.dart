@@ -115,8 +115,8 @@ class FollowButton extends StatelessWidget {
 }
 
 class CoachPin extends StatelessWidget {
-  final String letter;
-  const CoachPin({super.key, required this.letter});
+  final String coachId;
+  const CoachPin({super.key, required this.coachId});
 
   static const width = 22.0;
   static const height = 46.0;
@@ -140,11 +140,11 @@ class CoachPin extends StatelessWidget {
               ],
             ),
             alignment: Alignment.center,
-            // Bengali fonts reserve room above the matra for vowel signs: nudge to optical centre.
+            // Keep the station coach identifier optically centred in the pin.
             child: Transform.translate(
               offset: const Offset(0, 1.4),
               child: Text(
-                letter,
+                coachId,
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 10.5,

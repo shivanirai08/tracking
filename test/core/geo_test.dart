@@ -5,8 +5,8 @@ import 'package:train_tracking/src/core/snap.dart';
 
 void main() {
   test('haversine ~ known distance', () {
-    // Dhaka -> Dhaka Airport is roughly 12.9 km.
-    final d = haversineMeters(const LatLng(23.73518, 90.42605), const LatLng(23.8519, 90.40813));
+    // New Delhi to Delhi airport is roughly 16 km.
+    final d = haversineMeters(const LatLng(28.6419, 77.2217), const LatLng(28.5562, 77.1000));
     expect(d, closeTo(13000, 1500));
   });
 

@@ -6,54 +6,37 @@ import 'package:train_tracking/src/rail/rail_graph.dart';
 
 enum VehicleKind { loco, power, coach }
 
-const coachLetters = [
-  'ক',
-  'খ',
-  'গ',
-  'ঘ',
-  'ঙ',
-  'চ',
-  'ছ',
-  'জ',
-  'ঝ',
-  'ঞ',
-  'ট',
-  'ঠ',
-  'ড',
-  'ঢ',
-  'ণ',
-  'ত',
-];
+const coachIds = ['A1', 'B1', 'B2', 'S1', 'S2'];
 
 class VehiclePlacement {
   final VehicleKind kind;
   final int index;
-  final String? letter;
+  final String? coachId;
   final double along;
   final LatLng pos;
   final double bearing;
-  const VehiclePlacement(this.kind, this.index, this.letter, this.along, this.pos, this.bearing);
+  const VehiclePlacement(this.kind, this.index, this.coachId, this.along, this.pos, this.bearing);
 }
 
 class Consist {
   final List<VehicleKind> rake;
-  final bool kAtFront;
+  final bool firstCoachAtFront;
   final double gapUnits;
-  const Consist(this.rake, {this.kAtFront = true, this.gapUnits = defaultGapUnits});
+  const Consist(this.rake, {this.firstCoachAtFront = true, this.gapUnits = defaultGapUnits});
 
   static const defaultGapUnits = 0.10;
   static const minGapUnits = 0.0, maxGapUnits = 2.0;
 
-  Consist flipped() => Consist(rake, kAtFront: !kAtFront, gapUnits: gapUnits);
+  Consist flipped() => Consist(rake, firstCoachAtFront: !firstCoachAtFront, gapUnits: gapUnits);
 
-  Consist withGap(double units) => Consist(rake, kAtFront: kAtFront, gapUnits: units);
+  Consist withGap(double units) => Consist(rake, firstCoachAtFront: firstCoachAtFront, gapUnits: units);
 
-  List<({VehicleKind kind, String? letter})> get vehicles {
-    final lettered = [
+  List<({VehicleKind kind, String? coachId})> get vehicles {
+    final labelled = [
       for (var i = 0; i < rake.length; i++)
-        (kind: rake[i], letter: coachLetters[i % coachLetters.length]),
+        (kind: rake[i], coachId: coachIds[i % coachIds.length]),
     ];
-    return [(kind: VehicleKind.loco, letter: null), ...(kAtFront ? lettered : lettered.reversed)];
+    return [(kind: VehicleKind.loco, coachId: null), ...(firstCoachAtFront ? labelled : labelled.reversed)];
   }
 
   /// Must match gen_consist_atlas.py (VEHICLE_LEN = 4.0, loco 4.0 - 0.3).
@@ -80,7 +63,7 @@ class Consist {
         VehiclePlacement(
           kind,
           i,
-          vehicles[i].letter,
+          vehicles[i].coachId,
           along,
           pos,
           _headingAt(route, along, kind, unitM),
@@ -116,7 +99,7 @@ class Consist {
       if (along < 0) break;
       final pos = route.at(along).pos;
       final heading = _headingAt(route, along, kind, unitM);
-      out.add(VehiclePlacement(kind, i, vehicles[i].letter, along, pos, heading));
+      out.add(VehiclePlacement(kind, i, vehicles[i].coachId, along, pos, heading));
       prevPx = toScreen(pos);
       prevHalfPx = halfLenPx(kind, pos, heading);
     }

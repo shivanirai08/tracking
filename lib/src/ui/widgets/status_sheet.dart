@@ -8,7 +8,7 @@ class StatusSheet extends StatelessWidget {
   final String nextDistance;
   final String nextEta;
   final String speed;
-  final String delay;
+  final String source;
   final String origin;
   final String dest;
   final double progress;
@@ -22,7 +22,7 @@ class StatusSheet extends StatelessWidget {
     required this.nextDistance,
     required this.nextEta,
     required this.speed,
-    required this.delay,
+    required this.source,
     required this.origin,
     required this.dest,
     required this.progress,
@@ -122,9 +122,9 @@ class StatusSheet extends StatelessWidget {
               Expanded(
                 flex: 17,
                 child: _labeled(
-                  'DELAY',
+                  'SOURCE',
                   Text(
-                    delay,
+                    source,
                     maxLines: 1,
                     style: font(17.5, weight: FontWeight.w500, color: brown),
                   ),

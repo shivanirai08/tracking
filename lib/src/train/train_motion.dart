@@ -29,7 +29,7 @@ class FixFilter {
   int _jumps = 0;
 
   static bool inIndia(LatLng p) =>
-      p.lat >= 20.3 && p.lat <= 26.8 && p.lng >= 87.9 && p.lng <= 92.8;
+      p.lat >= 6.5 && p.lat <= 35.5 && p.lng >= 68.0 && p.lng <= 97.5;
 
   void reset() {
     _last = null;
@@ -184,10 +184,11 @@ class TimetableCurve {
     this.dwell = const Duration(seconds: 20),
   });
 
-  /// Halts at both ends and at junctions (graph degree ≥ 3).
+  /// Demo stop profile: terminal stations and mapped corridor stations.
   factory TimetableCurve.forRoute(RailRoute route, RailGraph graph, {double vMaxKmh = 72}) {
     final stops = route.stops;
-    bool isHalt(int i) => i == 0 || i == stops.length - 1 || graph.degree(stops[i].station.id) >= 3;
+    bool isHalt(int i) =>
+        i == 0 || i == stops.length - 1 || stops[i].station.isStation || graph.degree(stops[i].station.id) >= 3;
     return TimetableCurve([
       for (var i = 0; i < stops.length; i++)
         if (isHalt(i)) stops[i].along,

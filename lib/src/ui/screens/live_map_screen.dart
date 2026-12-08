@@ -325,7 +325,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
           Positioned(
             left: pinAt.dx - CoachPin.width / 2,
             top: pinAt.dy - vehicles.pinRoof - CoachPin.height,
-            child: IgnorePointer(child: CoachPin(letter: coachLetters.first)),
+            child: IgnorePointer(child: CoachPin(coachId: coachIds.first)),
           ),
         for (final (p, name) in labels)
           Positioned(
@@ -413,7 +413,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
           residualDeg: residual,
         ),
       );
-      if (vehicle.letter == coachLetters.first) {
+      if (vehicle.coachId == coachIds.first) {
         pinAt = p;
         pinRoof = _is3d
             ? (0.8 * atlas.pxPerUnit - (0.5 - atlas.anchorY) * atlas.frameH) * scale
@@ -585,7 +585,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
           nextDistance: _km(gap),
           nextEta: _eta(t.secondsAhead(gap)),
           speed: t.speedKmh.round().toString(),
-          delay: t.live ? '—' : '+1h 11m',
+          source: t.live ? 'GPS' : 'DEMO',
           origin: route?.origin.station.en ?? '—',
           dest: route?.destination.station.en ?? '—',
           progress: t.progress,
@@ -619,8 +619,8 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> with SingleTicker
       maxSpeedFactor: TrackingNotifier.maxSpeedFactor,
       baseTopKmh: TrackingNotifier.demoTopKmh,
       onSpeedFactor: notifier.setSpeedFactor,
-      coachKAtFront: t.consist.kAtFront,
-      onCoachKAtFront: notifier.setCoachKAtFront,
+      firstCoachAtFront: t.consist.firstCoachAtFront,
+      onFirstCoachAtFront: notifier.setFirstCoachAtFront,
       gapUnits: t.consist.gapUnits,
       minGapUnits: Consist.minGapUnits,
       maxGapUnits: Consist.maxGapUnits,

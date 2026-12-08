@@ -19,10 +19,10 @@ final trackingProvider = NotifierProvider.autoDispose<TrackingNotifier, Tracking
 class TrackingNotifier extends Notifier<TrackingState> {
   static const tickSeconds = 0.04;
   static const _tickInterval = Duration(milliseconds: 40);
-  static const _dhakaCode = 'N068', _chattogramCode = 'N055';
+  static const _newDelhiCode = 'NDLS', _mathuraCode = 'MTJ', _agraCanttCode = 'AGC';
   static const snapLimitM = 3000.0;
   static const stickyM = 25.0;
-  static const demoTopKmh = 72.0;
+  static const demoTopKmh = 130.0;
   static const minSpeedFactor = 0.5, maxSpeedFactor = 5.0;
 
   late RailGraph _graph;
@@ -90,8 +90,8 @@ class TrackingNotifier extends Notifier<TrackingState> {
     _publish();
   }
 
-  void setCoachKAtFront(bool atFront) {
-    if (_consist.kAtFront == atFront) return;
+  void setFirstCoachAtFront(bool atFront) {
+    if (_consist.firstCoachAtFront == atFront) return;
     _consist = _consist.flipped();
     _layoutEpoch++;
     _publish();
@@ -152,8 +152,12 @@ class TrackingNotifier extends Notifier<TrackingState> {
   }
 
   RailRoute _demoRoute() {
-    final from = _graph.stationByCode(_dhakaCode), to = _graph.stationByCode(_chattogramCode);
-    final route = (from != null && to != null) ? _graph.route(from.id, to.id) : null;
+    final from = _graph.stationByCode(_newDelhiCode);
+    final via = _graph.stationByCode(_mathuraCode);
+    final to = _graph.stationByCode(_agraCanttCode);
+    final route = (from != null && via != null && to != null)
+        ? _graph.routeVia([from.id, via.id, to.id])
+        : null;
     if (route != null) return route;
     final longest = _graph.edges.reduce((x, y) => x.length >= y.length ? x : y);
     return _graph.corridor(longest);
@@ -312,7 +316,7 @@ class TrackingNotifier extends Notifier<TrackingState> {
     _speedKmh = 0;
     final atTerminus = _along >= route.length - 0.5;
     if (_dwellLeft <= 0 && atTerminus) {
-      // Run back. The loco runs round but the rake isn't turned, so coach ক swaps ends.
+      // Run back. The loco runs round but the rake isn't turned, so coach A1 swaps ends.
       _route = route.reversed();
       _consist = _consist.flipped();
       _layoutEpoch++;

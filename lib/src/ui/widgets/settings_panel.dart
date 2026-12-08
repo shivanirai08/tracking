@@ -10,8 +10,8 @@ class SettingsPanel extends StatelessWidget {
   final double minSpeedFactor, maxSpeedFactor;
   final double baseTopKmh;
   final ValueChanged<double> onSpeedFactor;
-  final bool coachKAtFront;
-  final ValueChanged<bool> onCoachKAtFront;
+  final bool firstCoachAtFront;
+  final ValueChanged<bool> onFirstCoachAtFront;
   final double gapUnits;
   final double minGapUnits, maxGapUnits;
   final ValueChanged<double> onGapUnits;
@@ -27,8 +27,8 @@ class SettingsPanel extends StatelessWidget {
     required this.maxSpeedFactor,
     required this.baseTopKmh,
     required this.onSpeedFactor,
-    required this.coachKAtFront,
-    required this.onCoachKAtFront,
+    required this.firstCoachAtFront,
+    required this.onFirstCoachAtFront,
     required this.gapUnits,
     required this.minGapUnits,
     required this.maxGapUnits,
@@ -72,7 +72,7 @@ class SettingsPanel extends StatelessWidget {
               Drive.demo,
               Icons.play_circle_outline_rounded,
               'Demo simulation',
-              'Dhaka → Chattogram',
+              'New Delhi → Agra Cantt',
             ),
             const SizedBox(height: 8),
             _sourceTile(Drive.gps, Icons.gps_fixed_rounded, 'Live GPS', 'This phone\'s location'),
@@ -122,7 +122,7 @@ class SettingsPanel extends StatelessWidget {
                 ],
               ),
             ),
-            _section('COACH ক POSITION'),
+            _section('COACH A1 POSITION'),
             SizedBox(
               width: double.infinity,
               child: SegmentedButton<bool>(
@@ -138,9 +138,9 @@ class SettingsPanel extends StatelessWidget {
                     label: Text('Last coach'),
                   ),
                 ],
-                selected: {coachKAtFront},
+                selected: {firstCoachAtFront},
                 showSelectedIcon: false,
-                onSelectionChanged: (v) => onCoachKAtFront(v.first),
+                onSelectionChanged: (v) => onFirstCoachAtFront(v.first),
                 style: SegmentedButton.styleFrom(
                   selectedBackgroundColor: const Color(0xFFE8F3EC),
                   selectedForegroundColor: _green,
@@ -151,7 +151,7 @@ class SettingsPanel extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              coachKAtFront
+              firstCoachAtFront
                   ? 'First coach, right behind the locomotive.'
                   : 'Last coach, at the end of the train.',
               style: _font(11.5, weight: FontWeight.w400, color: StatusSheet.grey),
@@ -180,7 +180,7 @@ class SettingsPanel extends StatelessWidget {
             ),
             _section('MAP'),
             _switch(Icons.label_outline_rounded, 'Station names', stationNames, onStationNames),
-            _switch(Icons.push_pin_outlined, 'Coach pin (ক)', coachPin, onCoachPin),
+            _switch(Icons.push_pin_outlined, 'Coach pin (A1)', coachPin, onCoachPin),
           ],
         ),
       ),

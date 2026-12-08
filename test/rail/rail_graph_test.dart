@@ -111,8 +111,20 @@ void main() {
 
     test('loadGraph rounds corners and keeps edges joined', () async {
       final g = await RailGraph.loadGraph();
-      final r = g.route(g.stationByCode('N068')!.id, g.stationByCode('N055')!.id)!;
-      expect(r.length / 1000, inInclusiveRange(300, 340));
+      final r = g.routeVia([
+        g.stationByCode('NDLS')!.id,
+        g.stationByCode('MTJ')!.id,
+        g.stationByCode('AGC')!.id,
+      ])!;
+      expect(r.length / 1000, inInclusiveRange(215, 222));
+      expect(r.origin.station.en, 'New Delhi');
+      expect(r.destination.station.en, 'Agra Cantonment');
+      expect(
+        r.stops.map((s) => s.station.code),
+        ['NDLS', 'OKA', 'TKD', 'SHLK', 'HDL', 'CHJ', 'AJH', 'VRBD', 'MTJ', 'FAR', 'RNKA', 'BFP', 'AGC'],
+      );
+      expect(r.origin.station.pos.lat, closeTo(28.641926, 1e-6));
+      expect(r.destination.station.pos.lng, closeTo(77.990048, 1e-6));
 
       double turn(LatLng a, LatLng b, LatLng c) =>
           angleDiffDeg(bearingDeg(a, b), bearingDeg(b, c)).abs();

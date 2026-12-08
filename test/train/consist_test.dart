@@ -22,18 +22,18 @@ void main() {
 
   const consist = Consist([VehicleKind.power, VehicleKind.coach, VehicleKind.coach]);
 
-  test('loco leads; coach ক right behind it, or last after a run-round', () {
+  test('loco leads; A1 sits behind it, or last after a run-round', () {
     expect(consist.vehicles.map((c) => c.kind).toList(), [
       VehicleKind.loco,
       VehicleKind.power,
       VehicleKind.coach,
       VehicleKind.coach,
     ]);
-    expect(consist.vehicles.map((c) => c.letter).toList(), [null, 'ক', 'খ', 'গ']);
+    expect(consist.vehicles.map((c) => c.coachId).toList(), [null, 'A1', 'B1', 'B2']);
 
     final back = consist.flipped();
     expect(back.vehicles.first.kind, VehicleKind.loco);
-    expect(back.vehicles.map((c) => c.letter).toList(), [null, 'গ', 'খ', 'ক']);
+    expect(back.vehicles.map((c) => c.coachId).toList(), [null, 'B2', 'B1', 'A1']);
     expect(back.vehicles.last.kind, VehicleKind.power);
   });
 
@@ -106,7 +106,7 @@ void main() {
   });
 
   test('mercator delta matches metres-per-pixel', () {
-    const c = LatLng(23.9, 90.4);
+    const c = LatLng(28.64, 77.22);
     const zoom = 16.0;
     final mpp = metresPerPixel(c.lat, zoom);
     final east = LatLng(c.lat, c.lng + 200 / (111320 * 0.9143));

@@ -4,11 +4,11 @@ class Station {
   final int id;
   final String code;
   final String en;
-  final String bn;
+  final String hi;
   final LatLng pos;
   final bool isStation;
 
-  Station(this.id, this.code, this.en, this.bn, this.pos, {this.isStation = true});
+  Station(this.id, this.code, this.en, this.hi, this.pos, {this.isStation = true});
 }
 
 class RailLine {

@@ -71,7 +71,7 @@ void main() {
       tester,
       child: FlutterMap(
         options: const MapOptions(
-          initialCenter: ll.LatLng(23.9, 90.4),
+          initialCenter: ll.LatLng(28.64, 77.22),
           initialZoom: 17,
           interactionOptions: InteractionOptions(flags: InteractiveFlag.none),
         ),
