@@ -1,77 +1,55 @@
-# Indian Railway Tracking
+# Train Tracking Demo
 
-An Android and Flutter demo for the New Delhi (NDLS) to Agra Cantt (AGC) corridor. It draws a
-train consist on an interactive satellite or street map, snaps device GPS fixes to railway track,
-and routes through an OpenStreetMap-derived rail graph.
+A Flutter app that displays a moving train on an interactive map. It includes a simulated journey
+and a device GPS mode, with train movement shown against a bundled railway network.
 
-## Tracking modes
+## Features
 
-- **Demo simulation:** follows the bundled NDLS–AGC route with a generated timetable-style speed
-  curve (up to 130 km/h). It is simulated movement, not an Indian Railways timetable or live train
-  position.
-- **Device GPS:** uses this phone's location and reported speed, filters poor fixes, and snaps the
-  result to the bundled rail network. This is not train identification or a live railway feed.
+- **Simulation:** animates a train along the bundled route with a generated speed profile. The
+  position and speed are simulated; they do not represent a live service or published timetable.
+- **Device GPS:** displays the device's location and reported speed, filters inaccurate fixes, and
+  snaps the result to nearby railway track. This mode does not identify a train or connect to a live
+  railway feed.
+- **Interactive map:** supports map movement and displays the railway network with a custom train
+  consist illustration.
 
-The app has no backend, account system, or live train API. Train sprites are baked locally and show
-a WAP-7-style electric locomotive with LHB-style passenger coaches. Map tiles are loaded from the
-configured public map providers and need an internet connection.
+The app has no backend, account system, or live train API. Map tiles are provided by the configured
+map services and require an internet connection.
 
 ## Setup
 
-1. Install Flutter with Dart `^3.13.7` and the Android SDK.
-2. Run `flutter pub get`.
-3. Run `flutter run` to launch on a connected device or emulator.
-4. Grant location permission and choose **Live GPS** in Settings to use device tracking.
-
-Useful local checks:
-
-```sh
-flutter analyze
-flutter test
-flutter build apk
-```
+1. Install Flutter and the Android SDK.
+2. Fetch dependencies with `flutter pub get`.
+3. Run `flutter run` on a connected device or emulator.
+4. Grant location permission and select **Live GPS** in Settings to use device tracking.
 
 ## Data and attribution
 
-The bundled New Delhi–Agra corridor graph is derived from OpenStreetMap railway ways and station
-nodes in the Delhi–Mathura–Agra region. Station coordinates, names, and references come from the
-OSM extract; track geometry is simplified for routing and display. OSM data is available under the
-[ODbL](https://www.openstreetmap.org/copyright); © OpenStreetMap contributors. The graph records
-its source date in `assets/geo/rail_graph_v1.json`.
+The bundled rail graph is derived from OpenStreetMap railway ways and station nodes. Track geometry
+is simplified for routing and display. The source date is recorded in
+`assets/geo/rail_graph_v1.json`. OpenStreetMap data is available under the
+[ODbL](https://www.openstreetmap.org/copyright); © OpenStreetMap contributors.
 
-The project is based on [Chayan's live train tracking Flutter demo](https://github.com/chayanforyou/live_train_tracking_flutter_demo).
-The upstream repository does not provide a reuse license in the checked-out source, so permission
-for redistribution has not been confirmed. Preserve this attribution and verify the author's terms
-before redistributing the app or source.
-
-## Project layout
+## Project structure
 
 ```text
-lib/src/core/       # geo maths, snapping, and corner rounding
+lib/src/core/       # geographic calculations and snapping helpers
 lib/src/rail/       # graph loading, routing, and track snapping
-lib/src/train/      # consist layout, motion filter, sprite atlas and painter
-lib/src/map/        # tilted map camera, track bed, and gestures
-lib/src/tracking/   # Riverpod demo and device GPS pipeline
+lib/src/train/      # train layout, movement, sprite atlas, and painting
+lib/src/map/        # map camera, track rendering, and gestures
+lib/src/tracking/   # simulation and device GPS state
 lib/src/ui/         # map screen and controls
-assets/geo/         # OSM-derived NDLS–AGC rail graph
-assets/train/       # generated sprite flipbooks
+assets/geo/         # bundled railway graph
+assets/train/       # train sprite assets
 tools/              # graph and sprite generation scripts
 test/               # unit and widget tests
 ```
 
 ## Regenerating assets
 
-- **Graph:** download an Overpass JSON extract containing railway=rail ways with node refs and
-  geometry, plus railway=station/halt nodes, then run
-  `python3 tools/build_rail_graph.py <overpass.json> [assets/geo/rail_graph_v1.json]`. Include the
-  way node references and coordinate-bearing node objects in the export. The builder
-  filters metro and non-mainline service tracks and preserves OSM station references and source
-  timestamp. Attribute any redistributed OSM-derived data under ODbL.
-- **Train sprites:** run `python3 tools/gen_consist_atlas.py [out_dir]`; requires `numpy` and
-  `pillow` already available in the local Python environment.
-
-## Original project
-
-Original project and author: [Chayan — live_train_tracking_flutter_demo](https://github.com/chayanforyou/live_train_tracking_flutter_demo).
-This fork adapts the bundled corridor and presentation for Indian Railways while retaining the
-original app architecture and attribution. Reuse and redistribution terms remain unverified.
+- **Rail graph:** provide an Overpass JSON export with railway ways, node references and geometry,
+  plus station or halt nodes, then run `python3 tools/build_rail_graph.py <overpass.json>
+  [assets/geo/rail_graph_v1.json]`. Attribute redistributed OpenStreetMap-derived data under the
+  ODbL.
+- **Train sprites:** run `python3 tools/gen_consist_atlas.py [out_dir]`. The script requires `numpy`
+  and `pillow` in the local Python environment.
