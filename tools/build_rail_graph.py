@@ -56,7 +56,7 @@ def main():
         tags = e.get('tags', {})
         if tags.get('subway') == 'yes' or tags.get('station') == 'subway' or tags.get('network') == 'Delhi Metro':
             continue
-        if not (tags.get('train') == 'yes' or tags.get('network') in ('IR', 'Indian Railways') or 'Indian Railways' in tags.get('operator', '')):
+        if not (tags.get('train') == 'yes' or tags.get('network') in ('IR', 'Trains') or 'Trains' in tags.get('operator', '')):
             continue
         code = tags.get('ref') or tags.get('railway:ref')
         if not code:

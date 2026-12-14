@@ -5,7 +5,7 @@
     <!-- Satellite/map tiles are fetched over the network. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="Indian Railway Tracking"
+        android:label="Train Tracking"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
